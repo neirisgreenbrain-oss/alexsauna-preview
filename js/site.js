@@ -52,8 +52,8 @@
   const scene = document.querySelector('.scenes img');
   if (scene) {
     const slides = [
-      ['jap-4',scene.alt,'Японский','japan_sauna'],
-      ['fin-2','Камин и аквариум финского номера','Финский','finskaya_sauna'],
+      ['fin-2',scene.alt,'Финский','finskaya_sauna'],
+      ['jap-3','Японский номер с джакузи','Японский','japan_sauna'],
       ['tur-1','Джакузи турецкого номера','Турецкий','turkish'],
       ['rus-1','Бильярд в русском номере','Русский','russian_sauna']
     ];
