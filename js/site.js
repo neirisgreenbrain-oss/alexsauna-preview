@@ -51,13 +51,20 @@
   });
   const scene = document.querySelector('.scenes img');
   if (scene) {
-    const slides = [['hero-m',scene.alt],['rus-1','Бильярд в русском номере'],['fin-4','Финский номер'],['jap-3','Японский номер']];
+    const slides = [
+      ['jap-4',scene.alt,'Японский','japan_sauna'],
+      ['fin-2','Камин и аквариум финского номера','Финский','finskaya_sauna'],
+      ['tur-1','Джакузи турецкого номера','Турецкий','turkish'],
+      ['rus-1','Бильярд в русском номере','Русский','russian_sauna']
+    ];
+    const caption = document.querySelector('.slider a');
     let index = 0;
     document.querySelectorAll('.slider button').forEach((btn, n) => btn.onclick = () => {
       index = (index + (n ? 1 : -1) + slides.length) % slides.length;
       scene.src = 'img/' + slides[index][0] + '.webp';
       scene.alt = slides[index][1];
-      document.querySelector('.slider span').textContent = '0' + (index + 1) + ' / 04';
+      caption.textContent = slides[index][2] + ' номер';
+      caption.href = slides[index][3] + '/index.html';
     });
   }
 })();
