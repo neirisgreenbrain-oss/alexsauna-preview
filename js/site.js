@@ -10,14 +10,34 @@
   var menuBtn = document.querySelector('.menu-btn');
   var nav = document.querySelector('.nav');
   if (menuBtn && nav) {
-    menuBtn.addEventListener('click', function () {
-      var open = nav.classList.toggle('open');
-      menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      menuBtn.textContent = open ? 'Закрыть' : 'Меню';
+    const mobile = matchMedia('(max-width:900px)');
+    const close = nav.querySelector('.dismiss');
+    const outside = document.querySelectorAll('main,footer,.dock,.top .wrap > :not(.nav)');
+    function setMenu(open) {
+      nav.classList.toggle('open',open);
+      menuBtn.setAttribute('aria-expanded',String(open));
+      document.documentElement.classList.toggle('menu-open',open);
+      outside.forEach(el => {el.inert = open;});
+      if (open) {
+        nav.scrollTop = 0;
+        close.focus({preventScroll:true});
+      } else if (mobile.matches) menuBtn.focus({preventScroll:true});
+    }
+    menuBtn.onclick = () => setMenu(true);
+    close.onclick = () => setMenu(false);
+    nav.addEventListener('click', e => {
+      if (e.target.closest('a') && nav.classList.contains('open')) setMenu(false);
     });
-    nav.addEventListener('click', function (e) {
-      if (e.target.tagName === 'A') { nav.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); menuBtn.textContent = 'Меню'; }
+    nav.addEventListener('keydown', e => {
+      if (!nav.classList.contains('open')) return;
+      if (e.key === 'Escape') setMenu(false);
+      if (e.key !== 'Tab') return;
+      const last = nav.lastElementChild;
+      if (e.shiftKey && document.activeElement === close) {e.preventDefault(); last.focus();}
+      if (!e.shiftKey && document.activeElement === last) {e.preventDefault(); close.focus();}
     });
+    mobile.addEventListener('change', () => {if (nav.classList.contains('open')) setMenu(false);});
+    window.addEventListener('pageshow', () => {if (nav.classList.contains('open')) setMenu(false);});
   }
 
   /* Держим прошлый кадр до декодирования следующего, в том числе при быстрых кликах. */
@@ -76,7 +96,7 @@
   if (scene) {
     const slides = [
       ['fin-2',scene.alt,'Финский','finskaya_sauna'],
-      ['jap-1','Японский номер с джакузи','Японский','japan_sauna'],
+      ['jap-3','Общий вид японского номера с зоной отдыха и джакузи','Японский','japan_sauna'],
       ['tur-5','Джакузи турецкого номера','Турецкий','turkish'],
       ['rus-4','Комната отдыха русского номера','Русский','russian_sauna']
     ];
@@ -259,12 +279,3 @@ if (term) {
   term.hidden = false;
   term.closest('section').classList.add('interactive');
 }
-document.querySelectorAll('.sea').forEach(layer => {
-  function fill() {
-    const n = Math.ceil(layer.clientWidth / (layer.clientHeight * 4.2 - 1)) + 1;
-    if (!Number.isFinite(n)) return;
-    while (layer.childElementCount < n) layer.append(document.createElement('span'));
-  }
-  fill();
-  if ('ResizeObserver' in window) new ResizeObserver(fill).observe(layer);
-});
