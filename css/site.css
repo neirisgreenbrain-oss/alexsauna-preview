@@ -395,3 +395,87 @@ body:has(.top.scrolled) .dock{display:none}
 #bron h2{font-size:clamp(29px,8.7vw,36px)}
 }
 @media(min-width:761px){.scenes img{width:71%;object-position:center}.scenes:after{background:linear-gradient(90deg,#21120e 29%,#21120ec9 40%,transparent 66%),linear-gradient(#150906db,transparent 34%,transparent 60%,#110905bd)}}
+
+/* Фарос и берег */
+.harbour{position:absolute;inset:auto 0 -2px;height:clamp(54px,6vw,112px);pointer-events:none}
+.harbour svg{width:100%;height:100%}
+.light{position:absolute;width:clamp(300px,32vw,540px);left:44%;bottom:36%;transform:translateX(-50%)}
+.light i{position:absolute;left:50%;top:18%;width:115%;height:40%;transform:translate(-50%,-50%);animation:sweep 8s ease-in-out infinite alternate}
+.light i:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffc76b66,transparent);clip-path:polygon(0 0,50% 47%,100% 0,100% 100%,50% 53%,0 100%)}
+.light:after{content:"";position:absolute;left:50%;top:18%;width:25%;aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(#fffde4,#ffd87db0 9%,#fda74450 26%,transparent 68%)}
+@keyframes sweep{from{transform:translate(-50%,-50%) rotate(-7deg) scaleX(.7)}to{transform:translate(-50%,-50%) rotate(9deg)}}
+.welcome{background:#251314}
+.intro{position:relative;padding-block:clamp(150px,12vw,215px) clamp(172px,14vw,270px);pointer-events:none}
+.intro a,.intro p,.intro h1{pointer-events:auto;width:fit-content}
+.intro em{background:linear-gradient(105deg,#e1ab60,#fff0bf 46%,#d99d57);background-clip:text;-webkit-background-clip:text;color:transparent}
+.intro .primary{background:linear-gradient(115deg,#fbdca0,#e5af67);box-shadow:0 6px 36px #f3983624}
+.scenes:after{background:linear-gradient(90deg,#251314 28%,#251314bc 40%,transparent 66%),linear-gradient(#130606ea,transparent 34%,transparent 52%,#251314 96%)}
+.scenes{touch-action:pan-y pinch-zoom}
+.slider{bottom:clamp(98px,8vw,164px)}
+.slider button{background:#1d100b80}
+.slider a:hover,.welcome :focus-visible{color:#ffdc91;outline-color:var(--honey)}
+.rooms{padding-top:16px}
+@media(max-width:1000px){.light{left:43%;width:265px}.slider{right:4%}.intro{padding-bottom:160px}}
+@media(max-width:760px){
+.scenes:after{background:linear-gradient(#130805ed,transparent 35%,transparent 47%,#251314 99%)}
+.intro{padding:clamp(290px,79vw,436px) var(--gut) clamp(96px,25vw,140px)}
+.light{left:81%;width:min(65vw,330px);bottom:33%}
+.harbour svg{width:155%;max-width:none}
+.slider{right:var(--gut);bottom:auto}
+.slider button{width:44px;height:44px}
+.intro p{font-size:clamp(14px,3.8vw,18px)}
+.intro .primary{gap:15px}
+.rooms{padding-top:8px}
+}
+@media(max-width:365px){.intro .primary{font-size:14px;padding-inline:16px;gap:8px}.intro p{font-size:13px}}
+/* Фотоленты */
+.choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:46px 3vw}
+.suite{min-width:0}
+.showroom{position:relative;color:white;isolation:isolate}
+.strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:8px;aspect-ratio:1.75;background:#341d16}
+.strip::-webkit-scrollbar{display:none}
+.strip img{flex:none;width:100%;height:100%;object-fit:cover;scroll-snap-align:start}
+.showroom:after{position:absolute;content:"";inset:50% 0 0;pointer-events:none;background:linear-gradient(transparent,#140906ba);border-radius:0 0 8px 8px;z-index:1}
+.capacity,.turn{position:absolute;bottom:12px;display:flex;align-items:center;font-size:15px;z-index:2;height:44px}
+.capacity{left:20px;pointer-events:none}
+.turn{right:14px;gap:8px;font-variant-numeric:tabular-nums}
+.turn button{cursor:pointer;width:44px;height:44px;border-radius:50%;font:28px/1 Georgia;color:white;background:#21121055;border:1px solid #fff9;padding:0 0 5px}
+.turn button:hover{background:#391d1c}
+.turn button:focus-visible{outline-color:white}
+.choice{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;margin-top:16px}
+.choice h3,.choice strong,.choice ul{margin:0}
+.choice h3{gap:14px;justify-content:start}
+.choice strong{grid-area:1/2;font-size:clamp(15px,1.3vw,19px);color:var(--brass)}
+.choice ul{grid-column:1/-1;font-size:16px;gap:10px 24px}
+@media(max-width:920px){
+.choices{gap:32px 18px}.choice ul{font-size:13px;gap:9px 13px}.choice h3{font-size:27px;gap:6px}.choice strong{font-size:14px}.choice h3 svg{width:18px}
+.turn,.capacity{font-size:13px;bottom:8px}.turn{right:9px}.capacity{left:14px}.strip{aspect-ratio:1.47}
+}
+@media(max-width:700px){.choices{grid-template-columns:100%}.choice h3{font-size:clamp(25px,7.8vw,36px)}}
+@media(max-width:365px){.choice h3 svg{display:none}.choice strong{font-size:13px}.choice ul{gap:8px;font-size:12px}}
+.home .rates{margin-top:clamp(46px,6vw,92px);padding-block:clamp(32px,5vw,82px);background:radial-gradient(ellipse at 2% 100%,#63302b,transparent 58%),#321819;color:var(--fir);max-width:none;padding-inline:max(var(--gut),calc((100vw - var(--wrap))/2 + var(--gut)))}
+.periods{display:flex;width:min(100%,430px);gap:3px;padding:4px;background:#1a0b0b80;border-radius:32px;margin:22px 0}
+.periods button{flex:1;padding:0 6px;min-height:44px;font:500 clamp(13px,3.55vw,16px) Golos,sans-serif;background:none;border:0;border-radius:32px;color:inherit;cursor:pointer}
+.periods [aria-pressed=true]{color:#311914;background:var(--honey)}
+.rates caption{text-align:left;color:var(--honey);font-size:15px;margin-bottom:8px}
+.rates .prices :is(th,td){color:inherit;border-color:#ffdfaa40;padding-block:15px}
+.rates p{color:#e5d6c6;font-size:15px;margin:0}
+.rates .btn{margin-top:20px}
+.rates :focus-visible{outline-color:white}
+@media(min-width:901px){
+.home .rates:has(.periods){display:grid;grid-template-columns:42% 1fr;column-gap:7%;align-items:start}
+.rates .prices{grid-area:1/2/5/3;margin:0;font-size:19px}
+.rates .btn{justify-self:start}
+}
+@media(max-width:365px){.periods button{font-size:12px;padding:0 4px}}
+.harbour svg{overflow:visible}
+.light i{filter:blur(2px);opacity:.78}
+.rates h2{display:flex;align-items:center;gap:24px}
+.sky{width:1.55em;color:var(--honey)}
+.sun,.moon{transition:transform .65s ease,opacity .45s}
+.moon,.rates[data-time="1"] .sun{transform:translateY(60px);opacity:0}
+.rates[data-time="1"] .moon{transform:none;opacity:1}
+.rates[data-time="2"] .sun{transform:translateY(-5px)}
+@media(max-width:365px){.room-title a{font-size:12px}.room-title a svg{display:none}.room-title h2{font-size:24px}}
+@media(max-width:760px){.rates h2{justify-content:space-between}.sky{width:1.85em}}
+@media(forced-colors:active){.intro em{color:CanvasText}.periods [aria-pressed=true]{border:2px solid}}

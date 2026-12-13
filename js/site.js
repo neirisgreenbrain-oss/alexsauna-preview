@@ -63,8 +63,79 @@
       index = (index + (n ? 1 : -1) + slides.length) % slides.length;
       scene.src = 'img/' + slides[index][0] + '.webp';
       scene.alt = slides[index][1];
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        scene.animate([{opacity:.55,transform:'scale(1.035)'},{opacity:1,transform:'scale(1)'}],{duration:500,easing:'ease-out'});
+      }
       caption.textContent = slides[index][2] + ' номер';
       caption.href = slides[index][3] + '/index.html';
     });
   }
 })();
+
+/* Фото и сравнение тарифов на главной */
+document.querySelectorAll('.showroom').forEach(box => {
+  const strip = box.querySelector('.strip');
+  const count = strip.children.length;
+  const output = box.querySelector('output');
+  const index = () => Math.round(strip.scrollLeft / strip.clientWidth);
+  strip.addEventListener('scroll', () => {
+    const label = (index() + 1) + ' / ' + count;
+    if (output.textContent !== label) output.textContent = label;
+  }, {passive:true});
+  box.querySelectorAll('button').forEach((button, n) => {
+    button.onclick = () => {
+      const next = (index() + (n ? 1 : -1) + count) % count;
+      strip.scrollTo({left:next * strip.clientWidth, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    };
+  });
+});
+
+const welcome = document.querySelector('.welcome');
+if (welcome) {
+  let start;
+  welcome.addEventListener('touchstart', event => {start = event.touches.length === 1 ? event.touches[0] : null}, {passive:true});
+  welcome.addEventListener('touchend', event => {
+    if (!start) return;
+    const dx = event.changedTouches[0].clientX - start.clientX;
+    const dy = event.changedTouches[0].clientY - start.clientY;
+    if (Math.abs(dx) > Math.max(50, Math.abs(dy)*2)) {
+      welcome.querySelectorAll('.slider button')[dx < 0 ? 1 : 0].click();
+    }
+    start = null;
+  }, {passive:true});
+}
+
+const rates = document.querySelector('.home .rates');
+if (rates) {
+  const rooms = [...rates.querySelectorAll('details')];
+  const periods = document.createElement('div');
+  periods.className = 'periods';
+  periods.setAttribute('role','group');
+  periods.setAttribute('aria-label','Время посещения');
+  const table = document.createElement('table');
+  table.className = 'prices';
+  table.setAttribute('aria-live','polite');
+  const caption = table.createCaption();
+  const values = rooms.map(room => {
+    const row = table.insertRow();
+    const name = document.createElement('th');
+    name.scope = 'row';
+    name.textContent = room.querySelector('summary').textContent;
+    row.append(name);
+    return row.insertCell();
+  });
+  ['Днём','Вечером','Выходные'].forEach((label,i) => {
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.onclick = () => {
+      for (const other of periods.children) other.setAttribute('aria-pressed',String(other === btn));
+      rates.dataset.time = i;
+      caption.textContent = rooms[0].querySelectorAll('th')[i].textContent;
+      rooms.forEach((room,j) => values[j].textContent = room.querySelectorAll('td')[i].textContent);
+    };
+    periods.append(btn);
+  });
+  periods.firstChild.click();
+  rooms.forEach(room => room.remove());
+  rates.querySelector('h2').after(periods,table);
+}
