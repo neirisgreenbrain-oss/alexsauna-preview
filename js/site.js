@@ -20,19 +20,42 @@
     });
   }
 
+  /* Держим прошлый кадр до декодирования следующего, в том числе при быстрых кликах. */
+  function photoSwitcher(container) {
+    let request = 0;
+    return async (src, alt, srcset, ready) => {
+      const id = ++request;
+      const next = new Image();
+      next.alt = alt;
+      if (srcset) {next.sizes = '(max-width:900px) 100vw, 680px'; next.srcset = srcset;}
+      next.src = src;
+      try { await next.decode(); } catch { return; }
+      if (id !== request) return;
+      const previous = container.querySelector('img');
+      container.querySelectorAll('.leaving').forEach(image => image.remove());
+      previous.classList.add('leaving');
+      previous.setAttribute('aria-hidden','true');
+      container.prepend(next);
+      ready();
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !previous.animate) {
+        previous.remove();
+        return;
+      }
+      const timing = {duration:720,easing:'cubic-bezier(.22,.68,.26,1)',fill:'forwards'};
+      const fade = previous.animate([{opacity:1},{opacity:0}],timing);
+      fade.onfinish = () => previous.remove();
+      next.animate([{transform:'scale(1.055)'},{transform:'scale(1)'}],{...timing,fill:'none',duration:1050});
+    };
+  }
   /* галереи */
   document.querySelectorAll('.gallery').forEach(function (g) {
-    var main = g.querySelector('.gallery-main img');
-    g.querySelectorAll('.gallery-thumbs button').forEach(function (b) {
-      b.addEventListener('click', function () {
-        g.querySelectorAll('.gallery-thumbs button').forEach(function (x) { x.setAttribute('aria-current', 'false'); });
-        b.setAttribute('aria-current', 'true');
-        main.style.opacity = '0';
-        var img = new Image();
-        img.onload = function () { main.src = img.src; main.srcset = b.dataset.srcset; main.alt = b.dataset.alt; main.style.opacity = '1'; };
-        img.src = b.dataset.src;
+    const switchPhoto = photoSwitcher(g.querySelector('.gallery-main'));
+    const buttons = g.querySelectorAll('.gallery-thumbs button');
+    buttons.forEach(b => b.addEventListener('click', () => {
+      switchPhoto(b.dataset.src,b.dataset.alt,b.dataset.srcset,() => {
+        buttons.forEach(x => x.setAttribute('aria-current',String(x === b)));
       });
-    });
+    }));
   });
 
   /* новогодние цены видны до 10 января включительно */
@@ -58,16 +81,17 @@
       ['rus-1','Бильярд в русском номере','Русский','russian_sauna']
     ];
     const caption = document.querySelector('.slider a');
+    const switchPhoto = photoSwitcher(scene.parentElement);
     let index = 0;
     document.querySelectorAll('.slider button').forEach((btn, n) => btn.onclick = () => {
       index = (index + (n ? 1 : -1) + slides.length) % slides.length;
-      scene.src = 'img/' + slides[index][0] + '.webp';
-      scene.alt = slides[index][1];
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        scene.animate([{opacity:.55,transform:'scale(1.035)'},{opacity:1,transform:'scale(1)'}],{duration:500,easing:'ease-out'});
-      }
-      caption.textContent = slides[index][2] + ' номер';
-      caption.href = slides[index][3] + '/index.html';
+      const [src,alt,name,slug] = slides[index];
+      switchPhoto('img/' + src + '.webp',alt,null,() => {
+        caption.textContent = name + ' номер';
+        caption.href = slug + '/index.html';
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches && caption.parentNode.animate)
+          caption.parentNode.animate([{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:420});
+      });
     });
   }
 })();
@@ -91,19 +115,26 @@ document.querySelectorAll('.showroom').forEach(box => {
 });
 
 const welcome = document.querySelector('.welcome');
-if (welcome) {
+function swipePhotos(container, step) {
   let start;
-  welcome.addEventListener('touchstart', event => {start = event.touches.length === 1 ? event.touches[0] : null}, {passive:true});
-  welcome.addEventListener('touchend', event => {
+  container.addEventListener('touchstart', event => {
+    start = event.touches.length === 1 ? event.touches[0] : null;
+  }, {passive:true});
+  container.addEventListener('touchend', event => {
     if (!start) return;
     const dx = event.changedTouches[0].clientX - start.clientX;
     const dy = event.changedTouches[0].clientY - start.clientY;
-    if (Math.abs(dx) > Math.max(50, Math.abs(dy)*2)) {
-      welcome.querySelectorAll('.slider button')[dx < 0 ? 1 : 0].click();
-    }
+    if (Math.abs(dx) > Math.max(50, Math.abs(dy)*2)) step(dx < 0 ? 1 : -1);
     start = null;
   }, {passive:true});
 }
+if (welcome) swipePhotos(welcome, dir => welcome.querySelectorAll('.slider button')[dir > 0 ? 1 : 0].click());
+document.querySelectorAll('.gallery').forEach(gallery => {
+  const tabs = [...gallery.querySelectorAll('.gallery-thumbs button')];
+  let selected = Math.max(0,tabs.findIndex(tab => tab.getAttribute('aria-current') === 'true'));
+  tabs.forEach((tab,i) => tab.addEventListener('click',() => selected = i));
+  if (tabs.length) swipePhotos(gallery.querySelector('.gallery-main'), dir => tabs[(selected+dir+tabs.length)%tabs.length].click());
+});
 
 const rates = document.querySelector('.home .rates');
 if (rates) {
@@ -129,6 +160,9 @@ if (rates) {
     btn.textContent = label;
     btn.onclick = () => {
       for (const other of periods.children) other.setAttribute('aria-pressed',String(other === btn));
+      if (rates.dataset.time != null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        values.forEach((v,n) => v.animate?.([{opacity:.25,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:390,delay:n*38,fill:'backwards'}));
+      }
       rates.dataset.time = i;
       caption.textContent = rooms[0].querySelectorAll('th')[i].textContent;
       rooms.forEach((room,j) => values[j].textContent = room.querySelectorAll('td')[i].textContent);
@@ -139,3 +173,70 @@ if (rates) {
   rooms.forEach(room => room.remove());
   rates.querySelector('h2').after(periods,table);
 }
+
+/* Появление при прокрутке не скрывает содержимое при отключённом JS. */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  if (!Element.prototype.animate) return;
+  const easing = 'cubic-bezier(.19,.8,.24,1)';
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      let delay = 0;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const el = entry.target;
+        observer.unobserve(el);
+        if (reduced.matches || el.matches(':focus-within') || entry.boundingClientRect.bottom < 40) continue;
+        el.animate([{opacity:0,transform:'translateY(25px)'},{opacity:1,transform:'none'}],
+          {duration:830,delay,fill:'backwards',easing});
+        delay = Math.min(delay + 65,180);
+      }
+    });
+    document.querySelectorAll('.room-title,.suite,.rates h2,.rates .prices,.ny-grid>*,.offer,.booking,.gym-teaser>*,#kontakty .section-head,.directions,.gallery,.facts,.about,.facilities>div,.tag,.fine,.foot .wrap').forEach(el => observer.observe(el));
+  }
+  document.querySelectorAll('details.more').forEach(box => {
+    let animation;
+    box.querySelector('summary').addEventListener('click',e => {
+      if (reduced.matches) return;
+      e.preventDefault();
+      if (animation) {animation.reverse(); return;}
+      const start = box.offsetHeight;
+      const opening = !box.open;
+      box.open = !box.open;
+      const end = box.offsetHeight;
+      box.open = true;
+      box.style.overflow = 'hidden';
+      animation = box.animate([{height:start+'px'},{height:end+'px'}],{duration:440,easing});
+      animation.onfinish = () => {
+        box.open = animation.playbackRate > 0 ? opening : !opening;
+        box.style.overflow = '';
+        animation = null;
+      };
+    });
+  });
+  if (!welcome) return;
+  const scenes = welcome.querySelector('.scenes');
+  const halo = welcome.querySelector('.halo');
+  let scheduled = false;
+  let inView = true;
+  function paint() {
+    scheduled = false;
+    const progress = Math.min(1,Math.max(0,scrollY / welcome.offsetHeight));
+    if (progress === 1 && !inView) return;
+    inView = progress < 1;
+    scenes.style.setProperty('--drift',reduced.matches ? '0px' : (progress*32)+'px');
+    halo.style.rotate = reduced.matches ? '0deg' : progress*48+'deg';
+  }
+  function queue() {
+    if (!scheduled) {scheduled = true; requestAnimationFrame(paint);}
+  }
+  window.addEventListener('scroll',queue,{passive:true});
+  reduced.addEventListener?.('change',queue);
+  queue();
+  const light = welcome.querySelector('.light');
+  welcome.addEventListener('pointermove',e => {
+    if (reduced.matches || e.pointerType !== 'mouse') return;
+    light.style.setProperty('--tilt',((e.clientY+scrollY)/welcome.offsetHeight-.5)*24+'deg');
+  });
+  welcome.addEventListener('pointerleave',()=>light.style.removeProperty('--tilt'));
+})();
