@@ -76,9 +76,9 @@
   if (scene) {
     const slides = [
       ['fin-2',scene.alt,'Финский','finskaya_sauna'],
-      ['jap-3','Японский номер с джакузи','Японский','japan_sauna'],
-      ['tur-1','Джакузи турецкого номера','Турецкий','turkish'],
-      ['rus-1','Бильярд в русском номере','Русский','russian_sauna']
+      ['jap-1','Японский номер с джакузи','Японский','japan_sauna'],
+      ['tur-5','Джакузи турецкого номера','Турецкий','turkish'],
+      ['rus-4','Комната отдыха русского номера','Русский','russian_sauna']
     ];
     const caption = document.querySelector('.slider a');
     const switchPhoto = photoSwitcher(scene.parentElement);
@@ -90,7 +90,7 @@
         caption.textContent = name + ' номер';
         caption.href = slug + '/index.html';
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches && caption.parentNode.animate)
-          caption.parentNode.animate([{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:420});
+          caption.parentNode.animate([{opacity:.3},{opacity:1}],{duration:420});
       });
     });
   }
@@ -161,7 +161,7 @@ if (rates) {
     btn.onclick = () => {
       for (const other of periods.children) other.setAttribute('aria-pressed',String(other === btn));
       if (rates.dataset.time != null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        values.forEach((v,n) => v.animate?.([{opacity:.25,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:390,delay:n*38,fill:'backwards'}));
+        values.forEach((v,n) => v.animate?.([{opacity:.25},{opacity:1}],{duration:390,delay:n*38,fill:'backwards'}));
       }
       rates.dataset.time = i;
       caption.textContent = rooms[0].querySelectorAll('th')[i].textContent;
@@ -187,7 +187,7 @@ if (rates) {
         const el = entry.target;
         observer.unobserve(el);
         if (reduced.matches || el.matches(':focus-within') || entry.boundingClientRect.bottom < 40) continue;
-        el.animate([{opacity:0,transform:'translateY(25px)'},{opacity:1,transform:'none'}],
+        el.animate([{opacity:0},{opacity:1}],
           {duration:830,delay,fill:'backwards',easing});
         delay = Math.min(delay + 65,180);
       }
@@ -216,7 +216,7 @@ if (rates) {
   });
   if (!welcome) return;
   const scenes = welcome.querySelector('.scenes');
-  const halo = welcome.querySelector('.halo');
+  const harbour = welcome.querySelector('.harbour');
   let scheduled = false;
   let inView = true;
   function paint() {
@@ -225,7 +225,7 @@ if (rates) {
     if (progress === 1 && !inView) return;
     inView = progress < 1;
     scenes.style.setProperty('--drift',reduced.matches ? '0px' : (progress*32)+'px');
-    halo.style.rotate = reduced.matches ? '0deg' : progress*48+'deg';
+    harbour.style.setProperty('--tide', reduced.matches ? '0px' : progress*85+'px');
   }
   function queue() {
     if (!scheduled) {scheduled = true; requestAnimationFrame(paint);}
@@ -240,3 +240,31 @@ if (rates) {
   });
   welcome.addEventListener('pointerleave',()=>light.style.removeProperty('--tilt'));
 })();
+
+const term = document.querySelector('.term');
+if (term) {
+  const tables = [...document.querySelectorAll('.memberships table')];
+  tables.forEach((table,i) => {
+    const button = document.createElement('button');
+    button.textContent = table.caption.textContent;
+    button.onclick = () => {
+      tables.forEach((el,j) => {
+        el.hidden = i !== j;
+        term.children[j].setAttribute('aria-pressed',String(i === j));
+      });
+    };
+    term.append(button);
+  });
+  term.firstChild.click();
+  term.hidden = false;
+  term.closest('section').classList.add('interactive');
+}
+document.querySelectorAll('.sea').forEach(layer => {
+  function fill() {
+    const n = Math.ceil(layer.clientWidth / (layer.clientHeight * 4.2 - 1)) + 1;
+    if (!Number.isFinite(n)) return;
+    while (layer.childElementCount < n) layer.append(document.createElement('span'));
+  }
+  fill();
+  if ('ResizeObserver' in window) new ResizeObserver(fill).observe(layer);
+});
