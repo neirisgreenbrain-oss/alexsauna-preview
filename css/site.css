@@ -604,21 +604,22 @@ dialog[open]::backdrop{animation:veil .4s}
 }
 @media(max-width:760px){.intro{padding-bottom:clamp(162px,42vw,204px)}}
 
-/* Четыре плана моря. Сам маяк остаётся на месте. */
-.harbour{background:linear-gradient(transparent 62%,var(--fir) 62%);--tide:0px}
-.sea{position:absolute;background-size:100% 100%;background-repeat:no-repeat;inset:auto -12% 30%;height:100%;transform-origin:50% 100%;animation:undulate 7s ease-in-out infinite alternate}
-.horizon{background-image:url(../img/sea1.webp);bottom:42%;height:83%;filter:brightness(.7);translate:calc(var(--tide) * -.23) 0}
-.breakers{background-image:url(../img/sea0.webp);height:133%;translate:calc(var(--tide) * .46) 0;animation-duration:5.7s;mask-image:linear-gradient(to right,transparent 30%,black 64%)}
-.swell{background-image:url(../img/sea2.webp);height:111%;translate:calc(var(--tide) * -.51) 0;animation-duration:4.9s;animation-direction:alternate-reverse;mask-image:linear-gradient(to right,black 37%,transparent 69%)}
-.near{background-image:url(../img/sea3.webp);height:56%;bottom:16%;animation-duration:4s;translate:calc(var(--tide) * .78) 0;inset-inline:-23%;mask-image:linear-gradient(black 68%,transparent)}
-@keyframes undulate{from{transform:translateX(-1%) scaleY(.93)}to{transform:translateX(1.2%) scaleY(1.07)}}
+/* Мелкая зыбь, два разных гребня и две полосы прибоя. */
+.harbour{--tide:0px}
+.sea{position:absolute;background-size:100% 100%;background-repeat:no-repeat;inset:auto -12% 30%;transform-origin:50% 100%;animation:undulate 9s ease-in-out infinite alternate}
+.horizon{background-image:url(../img/sea4.webp);height:44%;filter:brightness(.76);translate:calc(var(--tide) * -.16) 0}
+.breakers{background-image:url(../img/sea0.webp);height:76%;translate:calc(var(--tide) * .28) 0;animation-duration:6.7s;mask-image:linear-gradient(to right,transparent 52%,black 68%,black 81%,transparent 93%)}
+.swell{background-image:url(../img/sea5.webp);height:86%;translate:calc(var(--tide) * -.32) 0;animation-duration:5.2s;animation-direction:alternate-reverse;mask-image:linear-gradient(to right,black 29%,transparent 46%,transparent 78%,black 90%)}
+.drift{background-image:url(../img/sea6.webp);height:42%;bottom:22%;animation-duration:6s;translate:calc(var(--tide) * .43) 0;mask-image:linear-gradient(to right,black 25%,transparent 46%,transparent 54%,black 70%)}
+.near{background-image:url(../img/sea3.webp);height:31%;bottom:15%;animation-duration:4.7s;animation-direction:alternate-reverse;translate:calc(var(--tide) * -.58) 0;inset-inline:-23%;mask-image:linear-gradient(black 58%,transparent)}
+@keyframes undulate{from{transform:translateX(-1%) scaleY(.93)}to{transform:translateX(1.2%) scaleY(1.06)}}
 @media(max-width:760px){
 .harbour{height:clamp(54px,11vw,74px)}
-.sea{inset-inline:-8%}
-.horizon{height:60%}
-.breakers{height:113%;translate:calc(var(--tide) * .28) 0}
-.swell{height:93%;translate:calc(var(--tide) * -.21) 0}
-.near{inset-inline:-19%;translate:calc(var(--tide) * .55) 0;height:47%}
+.horizon{height:36%}
+.breakers{height:65%}
+.swell{height:78%}
+.drift{height:37%}
+.near{height:29%}
 }
 .tag{min-width:0}
 .preview{display:block;overflow:hidden;border-radius:6px;aspect-ratio:1.55;background:var(--fir-2)}
