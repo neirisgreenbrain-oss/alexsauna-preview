@@ -258,12 +258,6 @@ if (rates) {
   window.addEventListener('scroll',queue,{passive:true});
   reduced.addEventListener?.('change',queue);
   queue();
-  const light = welcome.querySelector('.light');
-  welcome.addEventListener('pointermove',e => {
-    if (reduced.matches || e.pointerType !== 'mouse') return;
-    light.style.setProperty('--tilt',((e.clientY+scrollY)/welcome.offsetHeight-.5)*24+'deg');
-  });
-  welcome.addEventListener('pointerleave',()=>light.style.removeProperty('--tilt'));
 })();
 
 const term = document.querySelector('.term');
@@ -289,6 +283,8 @@ if (term) {
 (async function shoreline() {
   const port = document.querySelector('.harbour');
   if (!port) return;
+  const vessel = port.querySelector('.vessel');
+  const tower = port.querySelector('.light');
   const layers = [...port.querySelectorAll('canvas')];
   const quiet = matchMedia('(prefers-reduced-motion: reduce)');
   const textures = await Promise.all([4,0,6,3].map(async id => {
@@ -300,9 +296,20 @@ if (term) {
   if (!textures) return;
   let scaled, width, height, visible = false, frame, last = 0;
   const contexts = layers.map(c=>c.getContext('2d'));
+  let harbourScale, anchor, travel;
+  function swell(u,phase) {
+    return Math.sin(u*2.85-phase)+.47*Math.sin(u*4.7+phase*1.27)+.2*Math.sin(u*8.6-phase*2);
+  }
   function draw(now) {
     const t = quiet.matches ? 0 : now/1000;
     const tide = quiet.matches ? 0 : Number(port.dataset.tide || 0);
+    // Follow the slope of the first foreground wave at the hull.
+    const dx = -travel*(.55-.45*Math.cos(t*.34));
+    const u = (anchor+dx)/harbourScale;
+    const phase = 8.4+t*1.14;
+    const dy = harbourScale*(.037*swell(u,phase)+.014);
+    const roll = 2.8*(swell(u+.22,phase)-swell(u-.22,phase));
+    vessel.style.transform = 'translate('+dx+'px,'+dy+'px) rotate('+roll+'deg)';
     contexts.forEach(ctx=>ctx.clearRect(0,0,width,height));
     scaled.forEach((img,i) => {
       const ctx = contexts[i<2 ? 0 : 1];
@@ -314,7 +321,7 @@ if (term) {
       const unit = img.width/scale;
       for(let x=0;x<width;x+=2) {
         const u=x/height;
-        const lift = Math.sin(u*2.85-phase)+.47*Math.sin(u*4.7+phase*1.27)+.2*Math.sin(u*8.6-phase*2);
+        const lift = swell(u,phase);
         const y = base-h + lift*height*(i===0 ? .032 : .061);
         ctx.drawImage(img,(x+offset)*unit,0,2*unit,img.height,x,y,2,base-y);
       }
@@ -323,6 +330,9 @@ if (term) {
   }
   function resize() {
     const ratio = Math.min(2,devicePixelRatio);
+    harbourScale = port.clientHeight;
+    anchor = tower.offsetLeft - tower.offsetWidth*.315;
+    travel = Math.min(tower.offsetWidth*.28,Math.max(0,anchor-tower.offsetWidth*.08));
     width = Math.round(port.clientWidth*ratio);
     height = Math.round(port.clientHeight*ratio);
     layers.forEach(c=>{c.width=width;c.height=height;});
@@ -443,3 +453,22 @@ if (term) {
     clip.load();
   };
 })();
+
+// Если Яндекс недоступен, оставляем схему и ссылку на карты.
+const mapPreview = document.querySelector('.map-preview');
+if (mapPreview) {
+  const loadMap = new IntersectionObserver(async ([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    const src = mapPreview.dataset.map;
+    try {
+      await fetch(src, {method:'HEAD', mode:'no-cors', credentials:'omit'});
+    } catch { return; }
+    const map = document.createElement('iframe');
+    map.title = 'Александрия на карте Новосибирска, ул. Дмитрия Донского, 26/1';
+    map.allowFullscreen = true;
+    map.src = src;
+    mapPreview.replaceChildren(map);
+  }, {rootMargin:'500px'});
+  loadMap.observe(mapPreview);
+}

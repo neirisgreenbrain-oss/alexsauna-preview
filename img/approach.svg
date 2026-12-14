@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+ <title>Схема расположения «Александрии» на улице Дмитрия Донского, 26/1</title>
+ <rect width="640" height="420" fill="#efe9d9"/>
+ <path fill="#dbe2c8" d="M92 0h335l-73 77-270 4ZM162 123l91-15 33 115-56 58-92-51ZM407 420l203-127 30 127ZM389 147l95-52 35 65-96 67Z"/>
+ <g fill="none" stroke="#fffdf5" stroke-linejoin="round">
+  <path stroke-width="10" d="M50 198l170 12 74 1 199-125M222 211l82 129m-33-138-33-117M287 307l145-100 70-41m-123 81-34-62M173 224l-29 194M422 39l130 166"/>
+  <path stroke-width="24" d="M93-14L42 432M93 80q174 39 252-23L454-17M140 439L662 97"/>
+  <path stroke="#e7c68c" stroke-width="11" d="M93-14L42 432M93 80q174 39 252-23L454-17M140 439L662 97"/>
+ </g>
+ <g fill="#d3c8b3" stroke="#bcae93" stroke-width="1">
+  <path d="M111 106l68 9-4 20-68-9zM194 117l18 1-9 68-18-1zM124 138l18 2-7 51-18-2zM155 140l15 2-6 55-16-2zM379 211l25-16 20 33-25 16zM318 305l54-35 12 18-55 36zM449 230l39-26 13 19-40 26zM213 298l53-36 13 21-53 34zM380 338l75-48 12 21-75 48zM488 297l21-13 50 79-21 13zM468 190l40-25 11 15-40 25z"/>
+  <path fill="#b3744f" stroke="#9e593a" d="M262 154l24-15 54 83-56 36-16-24 32-21z"/>
+ </g>
+ <g font-family="Arial,sans-serif" font-size="16" fill="#594632" text-anchor="middle" paint-order="stroke" stroke="#faf5e8" stroke-width="5" stroke-linejoin="round">
+  <text transform="translate(331 65) rotate(-26)">Северная ул.</text>
+  <text transform="translate(388 277) rotate(-33)">ул. Дмитрия Донского</text>
+  <text x="298" y="243" font-weight="bold">26/1</text>
+ </g>
+ <g fill="#411f20"><rect x="235" y="91" width="198" height="44" rx="22"/><path d="M333 204c-6-12-24-31-24-44a24 24 0 1 1 48 0c0 13-18 32-24 44Z"/></g>
+ <circle cx="333" cy="160" r="10" fill="#edc58b"/>
+ <text x="334" y="120" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#fff6e3">Александрия</text>
+</svg>
