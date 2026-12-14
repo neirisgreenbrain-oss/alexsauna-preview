@@ -415,3 +415,31 @@ if (term) {
     mosaic.firstElementChild.insertAdjacentHTML('beforeend','<span>Все фото · '+tiles.length+'</span>');
   }
 })();
+
+// Один плеер на страницу. До нажатия у него нет источника.
+(() => {
+  const links = document.querySelectorAll('a.reel');
+  if (!links.length) return;
+  const player = document.createElement('dialog');
+  player.className = 'viewbox cinema';
+  player.innerHTML = '<button class="dismiss-media" aria-label="Закрыть видео">×</button><video controls playsinline preload="none"></video>';
+  document.body.append(player);
+  const clip = player.querySelector('video');
+  links.forEach(link=>link.addEventListener('click', event=>{
+    if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const label = link.getAttribute('aria-label');
+    player.setAttribute('aria-label',label);
+    clip.setAttribute('aria-label',label);
+    clip.src = link.href;
+    player.showModal();
+    clip.play().catch(()=>{ /* встроенная кнопка воспроизведения остаётся доступной */ });
+  }));
+  player.querySelector('button').onclick=()=>player.close();
+  player.onclick = event=>{ if(event.target===player) player.close(); };
+  player.onclose = () => {
+    clip.pause();
+    clip.removeAttribute('src');
+    clip.load();
+  };
+})();

@@ -718,3 +718,12 @@ html:has(.viewbox[open]){overflow:hidden}
 .page-links .tour:hover{color:var(--birch)}
 @media(max-width:760px){.explore{justify-content:center}.explore .primary{padding-inline:18px;gap:12px}.tour{font-size:15px;gap:5px}}
 @media(max-width:390px){.explore .primary svg{display:none}.explore .primary{padding-inline:16px}.explore{gap:15px}.tour{font-size:14px}.page-links .crumbs{font-size:13px}}
+
+.reel{top:12px;left:12px;text-decoration:none;transition:background .3s,color .3s}
+.reel:before{content:"";width:11px;height:13px;background:var(--honey);clip-path:polygon(0 0,100% 50%,0 100%)}
+.reel:hover,.reel:focus-visible{background:#391d1c;color:white;border-color:var(--honey)}
+.reel small{font-size:.87em;font-variant-numeric:tabular-nums;color:#f6daaf}
+.photo-strip,.gym-image{position:relative}
+.cinema video{max-width:100%;max-height:calc(100% - 88px);border-radius:8px;outline-offset:3px;background:black}
+@media(max-width:600px){.reel{height:40px;padding-inline:13px;left:10px;top:10px;font-size:13px}}
+@media(max-height:500px){.cinema video{max-height:100%}.cinema .dismiss-media{top:6px;right:6px}}
