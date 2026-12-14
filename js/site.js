@@ -351,3 +351,67 @@ if (term) {
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update();}).observe(port);
   quiet.addEventListener('change',update);
 })();
+// Просмотр фотографий номера и зала.
+(() => {
+  const tiles = [...document.querySelectorAll('.gallery-thumbs button, .gym-list button')];
+  if (!tiles.length) return;
+  const main = document.querySelector('.gallery-main');
+  const mosaic = document.querySelector('.photo-strip');
+  const lightbox = document.createElement('dialog');
+  lightbox.className = 'viewbox';
+  lightbox.setAttribute('aria-label','Просмотр фотографий');
+  const arrows = '<div class="turn"><button aria-label="Предыдущее фото">‹</button><output></output><button aria-label="Следующее фото">›</button></div>';
+  lightbox.innerHTML = '<button class="dismiss-media" aria-label="Закрыть">×</button><img alt="">'+arrows;
+  document.body.append(lightbox);
+  const image = lightbox.querySelector('img');
+  let current = 0;
+  function show(n) {
+    current = (n+tiles.length)%tiles.length;
+    const tile = tiles[current];
+    if (lightbox.open) {
+      image.src = tile.dataset.src;
+      image.alt = tile.dataset.alt;
+      lightbox.querySelector('output').textContent = (current+1)+' / '+tiles.length;
+    }
+  }
+  function enlarge(n) {
+    lightbox.showModal();
+    show(n);
+  }
+  function controls(box, step) {
+    box.querySelectorAll('.turn button').forEach((btn,i)=>btn.onclick=()=>step(i?1:-1));
+    box.addEventListener('keydown',e=>{
+      if (['ArrowLeft','ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        step(e.key==='ArrowRight'?1:-1);
+      }
+    });
+  }
+  const step = d => show(current+d);
+  controls(lightbox,step);
+  swipePhotos(image,step);
+  lightbox.querySelector('button').onclick = () => lightbox.close();
+  lightbox.onclick = e => { if (e.target===lightbox) lightbox.close(); };
+  lightbox.onclose = () => { if(main) tiles[current].click(); };
+  if (main) {
+    main.insertAdjacentHTML('beforeend','<button class="expand" aria-label="Открыть фото на весь экран"></button>'+arrows);
+    main.querySelector('.expand').onclick = () => enlarge(current);
+    main.querySelector('output').textContent = '1 / '+tiles.length;
+    const rail = tiles[0].parentNode;
+    tiles.forEach((tile,n)=>tile.addEventListener('click',()=>{
+      current=n;
+      main.querySelector('output').textContent = (n+1)+' / '+tiles.length;
+      const x = tile.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+      rail.scrollTo({left:rail.scrollLeft+x-(rail.clientWidth-tile.clientWidth)/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }));
+    controls(main,d=>tiles[(current+d+tiles.length)%tiles.length].click());
+  } else if (mosaic) {
+    mosaic.querySelectorAll('img').forEach((img,n)=>{
+      const btn=document.createElement('button');
+      img.replaceWith(btn);
+      btn.append(img);
+      btn.onclick=()=>enlarge(n);
+    });
+    mosaic.firstElementChild.insertAdjacentHTML('beforeend','<span>Все фото · '+tiles.length+'</span>');
+  }
+})();
