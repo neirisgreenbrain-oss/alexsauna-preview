@@ -219,6 +219,10 @@ if (rates) {
     box.querySelector('summary').addEventListener('click',e => {
       if (reduced.matches) return;
       e.preventDefault();
+      const vase = box.closest('#skidki')?.querySelector('.amphora');
+      if (vase) vase.animate([{rotate:'0deg'},{rotate:'-9deg'},{rotate:'5deg'},{rotate:'-2deg'},{rotate:'0deg'}],
+        {duration:980,easing:'ease-in-out'});
+      box.classList.toggle('closing',animation ? !box.classList.contains('closing') : box.open);
       if (animation) {animation.reverse(); return;}
       const start = box.offsetHeight;
       const opening = !box.open;
@@ -226,9 +230,10 @@ if (rates) {
       const end = box.offsetHeight;
       box.open = true;
       box.style.overflow = 'hidden';
-      animation = box.animate([{height:start+'px'},{height:end+'px'}],{duration:440,easing});
+      animation = box.animate([{height:start+'px'},{height:end+'px'}],{duration:670,easing:"cubic-bezier(.32,0,.17,1)"});
       animation.onfinish = () => {
         box.open = animation.playbackRate > 0 ? opening : !opening;
+        box.classList.remove('closing');
         box.style.overflow = '';
         animation = null;
       };
@@ -268,6 +273,7 @@ if (term) {
     const button = document.createElement('button');
     button.textContent = table.caption.textContent;
     button.onclick = () => {
+      term.style.setProperty('--offset', (i*100)+'%');
       tables.forEach((el,j) => {
         el.hidden = i !== j;
         term.children[j].setAttribute('aria-pressed',String(i === j));
