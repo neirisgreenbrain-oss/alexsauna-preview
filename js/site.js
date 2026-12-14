@@ -250,7 +250,7 @@ if (rates) {
     if (progress === 1 && !inView) return;
     inView = progress < 1;
     scenes.style.setProperty('--drift',reduced.matches ? '0px' : (progress*32)+'px');
-    harbour.style.setProperty('--tide', reduced.matches ? '0px' : progress*85+'px');
+    harbour.dataset.tide = reduced.matches ? 0 : progress;
   }
   function queue() {
     if (!scheduled) {scheduled = true; requestAnimationFrame(paint);}
@@ -285,3 +285,69 @@ if (term) {
   term.hidden = false;
   term.closest('section').classList.add('interactive');
 }
+// Прибой. Смещаем участки гравюры по фазе двух встречных волн.
+(async function shoreline() {
+  const port = document.querySelector('.harbour');
+  if (!port) return;
+  const layers = [...port.querySelectorAll('canvas')];
+  const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+  const textures = await Promise.all([4,0,6,3].map(async id => {
+    const img = new Image();
+    img.src = 'img/sea'+id+'.webp';
+    await img.decode();
+    return img;
+  })).catch(()=>null);
+  if (!textures) return;
+  let scaled, width, height, visible = false, frame, last = 0;
+  const contexts = layers.map(c=>c.getContext('2d'));
+  function draw(now) {
+    const t = quiet.matches ? 0 : now/1000;
+    const tide = quiet.matches ? 0 : Number(port.dataset.tide || 0);
+    contexts.forEach(ctx=>ctx.clearRect(0,0,width,height));
+    scaled.forEach((img,i) => {
+      const ctx = contexts[i<2 ? 0 : 1];
+      const h = height * [.46,.62,.40,.32][i];
+      const base = height * [.71,.79,.90,.98][i];
+      const scale = Math.max(width*1.12, height*[17,19,14,12][i]);
+      const phase = i*4.2 + t*(.78+i*.18);
+      const offset = (scale-width)*[.18,.74,.46,.85][i]+Math.sin(phase)*height*.09 + tide*height*(i-1.6)*.16;
+      const unit = img.width/scale;
+      for(let x=0;x<width;x+=2) {
+        const u=x/height;
+        const lift = Math.sin(u*2.85-phase)+.47*Math.sin(u*4.7+phase*1.27)+.2*Math.sin(u*8.6-phase*2);
+        const y = base-h + lift*height*(i===0 ? .032 : .061);
+        ctx.drawImage(img,(x+offset)*unit,0,2*unit,img.height,x,y,2,base-y);
+      }
+    });
+    layers[0].classList.add('ready');
+  }
+  function resize() {
+    const ratio = Math.min(2,devicePixelRatio);
+    width = Math.round(port.clientWidth*ratio);
+    height = Math.round(port.clientHeight*ratio);
+    layers.forEach(c=>{c.width=width;c.height=height;});
+    scaled = textures.map((source,i) => {
+      const strip = document.createElement('canvas');
+      strip.width = Math.ceil(Math.max(width*1.12,height*[17,19,14,12][i]));
+      strip.height = Math.ceil(height*[.46,.62,.40,.32][i]*1.4);
+      const brush = strip.getContext('2d');
+      brush.imageSmoothingQuality = 'high';
+      brush.drawImage(source,0,0,strip.width,strip.height);
+      return strip;
+    });
+    draw(performance.now());
+  }
+  function animate(now) {
+    if (now-last>=32) { draw(now); last=now; }
+    frame = requestAnimationFrame(animate);
+  }
+  function update() {
+    cancelAnimationFrame(frame);
+    if (visible && !quiet.matches) frame=requestAnimationFrame(animate);
+    else draw(0);
+  }
+  resize();
+  new ResizeObserver(resize).observe(port);
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update();}).observe(port);
+  quiet.addEventListener('change',update);
+})();
