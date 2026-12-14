@@ -705,3 +705,16 @@ html.menu-open,html.menu-open body{overflow:hidden}
 .dismiss-media{top:max(12px,env(safe-area-inset-top));right:14px;width:44px;font:28px/1 Golos;cursor:pointer}
 html:has(.viewbox[open]){overflow:hidden}
 @media(max-width:600px){.gallery-thumbs button{flex-basis:calc(25% - 6px)}}
+
+.explore,.page-links,.tour{display:flex;align-items:center}
+.explore{gap:clamp(20px,2.4vw,36px)}
+.tour{min-height:44px;gap:8px;font:500 16px var(--text);color:inherit;text-decoration:none;white-space:nowrap;transition:color .3s}
+.explore .tour{color:var(--fir)}
+.explore .tour svg{color:var(--honey)}
+.tour:hover{color:var(--honey)}
+.page-links{justify-content:space-between;margin:-10px 0 8px;flex-wrap:wrap}
+.page-links .crumbs{margin-bottom:0}
+.page-links .tour{color:var(--brass);font-size:14px}
+.page-links .tour:hover{color:var(--birch)}
+@media(max-width:760px){.explore{justify-content:center}.explore .primary{padding-inline:18px;gap:12px}.tour{font-size:15px;gap:5px}}
+@media(max-width:390px){.explore .primary svg{display:none}.explore .primary{padding-inline:16px}.explore{gap:15px}.tour{font-size:14px}.page-links .crumbs{font-size:13px}}
