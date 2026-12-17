@@ -426,8 +426,9 @@ if (term) {
         return {wave,weight,omega:dir*Math.sqrt(1.94*wave),seed:5.7*j*j+3.86*i*(j+1)};
       })
   }));
-  function surface(b,t,drift) {
+  function surface(b,t,drift,dt) {
     const {x,y,foam,grain,amp,level,step}=b;
+    const decay=dt ? Math.exp(-dt*2.35) : 0;
     for(const mode of b.modes) mode.phase=mode.seed-mode.omega*t+drift*mode.wave;
     for(let n=0;n<x.length;n++){
       const u=n*step-.65;
@@ -449,6 +450,8 @@ if (term) {
       x[n]=u+amp*(push*.58+crest*crest*.29);
       y[n]=level-amp*(z+.12*(z*z-.85))+.032*steep*steep;
       foam[n]=steep;
+      // Пена оседает на воде и ещё немного видна после прохода гребня.
+      b.wake[n]=Math.max(steep*steep,b.wake[n]*decay);
       grain[n]=Math.sin(34*u+z*2-t*2.5)+.53*Math.cos(71*u-4.8*t+push);
     }
   }
@@ -477,6 +480,31 @@ if (term) {
       hull.angle+=h*hull.spin;
     }
     vessel.style.transform='translateY('+hull.y*harbourScale+'px) rotate('+hull.angle+'rad)';
+  }
+  // Узкие отражения на ряби. Ширина блика непрерывно сходит на нет.
+  function ripples(ctx,b,t,span){
+    const {x,y,grain,glint,wake,edge,level}=b;
+    const end=x.length-span;
+    for(let k=0;k<4;k++){
+      const depth=.028+k*.043;
+      const phase=t*(1.9+.38*k)+k*4.7+level*13;
+      ctx.beginPath();
+      for(let j=span;j<end;j++){
+        const u=x[j];
+        const r=Math.sin(u*(10+k*1.6)-phase+grain[j]*.25);
+        const wind=.5+.5*Math.cos(u*5.7+phase*.57+k);
+        const shine=Math.max(0,.35+.42*r+.52*wind-.48*glint[j]);
+        const film=k===0 ? wake[j]*(.038+.013*grain[j]) : 0;
+        const w=.026*shine*shine+film;
+        const line=y[j]+depth+(level-y[j])*k*.13+.014*r+.006*grain[j];
+        ctx.lineTo(u,line);
+        edge[j]=line+w;
+      }
+      for(let j=end-1;j>=span;j--)ctx.lineTo(x[j],edge[j]);
+      ctx.closePath();
+      ctx.fillStyle=k===0?'#fff5d5ad':k===2?'#ffe9b782':'#63371559';
+      ctx.fill();
+    }
   }
   // Свет плавно затухает от гребня к основанию волны.
   function water(ctx,b,t){
@@ -509,17 +537,18 @@ if (term) {
       ctx.fillStyle=l===1?'#fff0c644':'#ffe6b31e';
       ctx.fill();
     }
+    ripples(ctx,b,t,span);
     ctx.restore();
     // Мягкая кромка с пеной только на переломе волны.
     ctx.beginPath();
-    for(let j=0;j<count;j++)ctx.lineTo(x[j],y[j]+grain[j]*.002);
+    for(let j=0;j<count;j++)ctx.lineTo(x[j],y[j]+grain[j]*(.003+.006*foam[j]));
     ctx.strokeStyle='#ffedbf88';
     ctx.lineWidth=.012;
     ctx.stroke();
     ctx.beginPath();
     for(let j=0;j<count;j++){
       const e=foam[j]*foam[j];
-      ctx.lineTo(x[j]+.066*e,y[j]-e*(.018+.005*grain[j]));
+      ctx.lineTo(x[j]+.082*e,y[j]-e*(.024+.012*grain[j]));
     }
     for(let j=count-1;j>=0;j--)ctx.lineTo(x[j],y[j]+.019*foam[j]);
     ctx.closePath();
@@ -559,7 +588,7 @@ if (term) {
     contexts.forEach(ctx=>ctx.clearRect(0,0,width/height,1));
     bands.forEach((b,i)=>{
       const ctx=contexts[i<2?0:1];
-      surface(b,t,tide*(i-1.6)*.16);
+      surface(b,t,tide*(i-1.6)*.16,dt);
       if(i===2)sail(b,dt);
       water(ctx,b,t);
       if(i===1)spray(ctx,b,dt);
@@ -589,7 +618,7 @@ if (term) {
     bands.forEach((b,i)=>{
       b.step=1.45/harbourScale;
       const count=Math.ceil((width/height+1.3)/b.step)+1;
-      for(const key of ['x','y','foam','grain','glint']) b[key]=new Float32Array(count);
+      for(const key of ['x','y','foam','grain','glint','wake','edge']) b[key]=new Float32Array(count);
       const ctx=contexts[i<2?0:1];
       b.shade=ctx.createLinearGradient(0,b.level-b.amp*2,0,b.level+b.amp*1.6);
       b.shade.addColorStop(0,'#fff0c3');
