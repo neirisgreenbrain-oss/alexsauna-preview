@@ -299,7 +299,7 @@ if (term) {
   const tower = port.querySelector('.light');
   const layers = [...port.querySelectorAll('.sea')];
   const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-  const textures = await Promise.all([4,0,6,3].map(async id => {
+  const textures = await Promise.all([4,0,6,3,2,1,5].map(async id => {
     const img = new Image();
     img.src = 'img/sea'+id+'.webp';
     await img.decode();
@@ -309,91 +309,126 @@ if (term) {
   let scaled, width, height, visible = false, frame, last = 0;
   const contexts = layers.map(c=>c.getContext('2d'));
   let harbourScale, anchor, halfHull;
-  function swell(u,phase) {
-    return Math.sin(u*2.35-phase)+.36*Math.sin(u*4.4-phase*1.38)+.23*Math.sin(u*3.1+phase*.93)+.11*Math.sin(u*8.6-phase*2);
+  // Длинная зыбь, попутная ветровая волна и короткая встречная рябь.
+  function swell(u,t,i) {
+    const x=u*[.78,1,1.14,1.43][i];
+    const group=Math.sin(.91*x-.31*t+1.6*i);
+    const a=2.45*x-t+.58*group+.31*Math.sin(1.47*x-.58*t);
+    const b=4.07*x-1.32*t+.77*Math.cos(.58*x+.24*t);
+    const chop=Math.sin(8.13*x-1.92*t+.7*Math.sin(b));
+    const level=(.7+.23*group)*Math.sin(a)+.41*Math.sin(b)+
+      .24*Math.cos(3.47*x+1.19*t)+.14*chop+.06*Math.sin(14.1*x-2.57*t);
+    return level-.18*(level*level-.52);
   }
-  // Дальний полукруг полёта проходит за башней, ближний — перед ней.
+  // Проекция крыла с подвижным запястьем и запаздывающими маховыми перьями.
   const skies = [...tower.querySelectorAll('.gulls')].map(c=>c.getContext('2d'));
+  function gull(ctx,a,t,i) {
+    const side=Math.sin(a), front=Math.cos(a);
+    const bank=.32+.12*Math.sin(a*2+i)+.09*Math.sin(t*1.1+i);
+    const beat=t*(12.2+i*.74)+i*2.7;
+    const effort=Math.pow(.5+.5*Math.sin(t*(1.55+i*.19)+i*4),3);
+    const lift=effort*Math.sin(beat);
+    const tip=effort*Math.sin(beat-.86);
+    const scale=.99+.16*side-.045*i;
+    ctx.save();
+    ctx.translate(460+(188+48*i)*front,143+31*i+side*35+16*Math.sin(2*a+i)+6*Math.sin(t*1.48+i)+lift*1.7);
+    ctx.scale(scale,scale);
+    ctx.rotate(.1*Math.sin(a*2+i));
+    ctx.lineJoin='round';
+    ctx.lineWidth=1.1;
+    ctx.strokeStyle='#6b4126';
+    function wing(d) {
+      // Сгиб и разворот кончиков при обратном взмахе.
+      const bend=8+10*lift;
+      const end=5+11*lift+13*tip;
+      const span=39-6*lift*lift-3*tip*tip;
+      const P=(r,f,h)=>[d*r*front-f*side,side*d*r*bank+front*f*.24-h];
+      const wrist=P(18,6,bend), point=P(span,-9,end);
+      const tint=ctx.createLinearGradient(0,0,...point);
+      tint.addColorStop(0,'#c38b4f');
+      tint.addColorStop(.4,d*side>0?'#fff5cd':'#edc78d');
+      tint.addColorStop(.73,'#dfad69');
+      tint.addColorStop(1,'#87512b');
+      ctx.fillStyle=tint;
+      ctx.beginPath();
+      ctx.moveTo(...P(1,5,1));
+      ctx.quadraticCurveTo(...P(10,8,bend*.77+1),...wrist);
+      ctx.quadraticCurveTo(...P(28,3,(bend+end)*.5+3),...point);
+      ctx.lineTo(...P(span-7,-7,end*.8+bend*.2));
+      ctx.lineTo(...P(span-3,-10,end*.88+bend*.12-1));
+      ctx.quadraticCurveTo(...P(26,-6,(bend+end)*.5-2),...P(16,-5,bend-5));
+      ctx.quadraticCurveTo(...P(9,-9,bend*.43-3),...P(0,-5,-2));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(...P(1,5,1));
+      ctx.quadraticCurveTo(...P(10,8,bend*.77+1),...wrist);
+      ctx.quadraticCurveTo(...P(28,3,(bend+end)*.5+3),...point);
+      ctx.strokeStyle='#ffeec0';
+      ctx.stroke();
+      ctx.strokeStyle='#6b4126';
+    }
+    const facing=side>0?-1:1;
+    wing(facing);
+    ctx.save();
+    ctx.scale(facing*(.27+.73*Math.abs(side)),1);
+    ctx.beginPath();
+    ctx.moveTo(-8,-1);
+    ctx.lineTo(-19,-3);
+    ctx.lineTo(-16,2);
+    ctx.lineTo(-7,2);
+    ctx.bezierCurveTo(2,7,8,4,11,0);
+    ctx.lineTo(17,-1);
+    ctx.lineTo(12,-2.5);
+    ctx.quadraticCurveTo(10,-6,6,-3);
+    ctx.quadraticCurveTo(2,-4,-8,-1);
+    ctx.fillStyle='#ffedbe';
+    ctx.stroke();
+    ctx.fill();
+    ctx.fillStyle='#57341e';
+    ctx.fillRect(9,-2.9,1.5,1.5);
+    ctx.restore();
+    wing(-facing);
+    ctx.restore();
+  }
   function flock(t) {
-    for (const sky of skies) sky.clearRect(0,0,920,368);
-    for (let i=0;i<3;i++) {
-      const a = t*[.43,.34,.39][i] + [3.55,.27,1.04][i];
-      const depth = Math.sin(a);
-      const sky = skies[depth>0 ? 1 : 0];
-      const flap = Math.sin(6.4*t+i*3)*Math.pow(.5+.5*Math.cos(t*1.6+i*4),2);
-      const size = .88+.18*depth-.045*i;
-      sky.save();
-      sky.translate(460+(176+38*i)*Math.cos(a),154+i*29+depth*39+12*Math.sin(a*3+i)-flap*2);
-      sky.rotate(.24*Math.cos(a)+.11*Math.sin(t*1.7+i));
-      sky.scale(size,size);
-      sky.fillStyle = '#e5b974';
-      sky.strokeStyle = '#683d21';
-      sky.lineWidth = 1.4;
-      for (const side of [-1,1]) {
-        const rise = 13+flap*18+side*3*Math.sin(a);
-        sky.beginPath();
-        sky.moveTo(0,2);
-        sky.quadraticCurveTo(side*13,-rise-6,side*33,-rise+3);
-        sky.quadraticCurveTo(side*16,-rise,0,7);
-        sky.fill();
-        sky.stroke();
-        sky.strokeStyle='#ffedbd';
-        sky.beginPath();
-        sky.moveTo(0,2);
-        sky.quadraticCurveTo(side*13,-rise-6,side*32,-rise+3);
-        sky.stroke();
-        sky.strokeStyle='#683d21';
-      }
-      sky.restore();
+    for(const sky of skies) sky.clearRect(0,0,920,368);
+    for(let i=0;i<3;i++) {
+      const a=t*[.49,.38,.43][i]+[3.55,.27,1.04][i]+.1*Math.sin(.94*t+i);
+      gull(skies[Math.sin(a)>0?1:0],a,t,i);
     }
   }
-  // Пена следует за непрозрачным краем гравюры, а не за условной ватерлинией.
-  function breakers(ctx,img,phase,unit,offset,base,h,i) {
-    const k=2.35;
-    for(let n=Math.floor(-phase/(2*Math.PI))-1;;n++){
-      const u=(phase-Math.PI/2+n*2*Math.PI)/k;
-      const x=u*height;
-      if(x>width+height) break;
-      if(x<-height) continue;
-      const chop = Math.sin(9*u-2.6*phase)*Math.cos(3.1*u+phase*.6);
-      const edge=img.edge[Math.round((x+offset+.033*height*chop)*unit)];
-      if(edge==null || edge>.68) continue;
-      const burst=.5+.5*Math.sin(phase*2.7+n*7.9+i);
-      const lift=.91*swell(u,phase)+.14*chop;
-      const y=base-(1-edge)*(h-height*lift*(i===2 ? .053 : .039));
-      const size=.79+.23*Math.cos(n*13.97+i*2);
-      ctx.save();
-      ctx.translate(x,y);
-      ctx.scale(height*size*(.6+.47*burst),height*(.4+.68*burst));
-      ctx.globalAlpha=.08+.72*burst;
-      const lace=ctx.createLinearGradient(-.38,.1,.06,-.04);
-      lace.addColorStop(0,'#ffefcc00');
-      lace.addColorStop(1,'#fff4d6');
-      ctx.fillStyle=lace;
+  // На наветренных склонах пена повторяет реальный контур воды.
+  function breakers(ctx,img,phase,i) {
+    const rim=img.rim;
+    const step=2/height;
+    ctx.save();
+    ctx.scale(height,height);
+    ctx.lineCap='round';
+    for(let j=2;j<rim.length-2;j++){
+      const u=j*step;
+      const strength=img.energy[j];
+      if(strength<.1) continue;
+      const ripple=Math.sin(32*u-8*phase)+.54*Math.sin(67*u+3*phase);
+      const y=rim[j];
+      ctx.globalAlpha=Math.min(.92,strength*(.78+.2*ripple));
+      ctx.strokeStyle='#fff5d6';
+      ctx.lineWidth=.012+.024*strength;
       ctx.beginPath();
-      ctx.moveTo(-.52,.096);
-      ctx.bezierCurveTo(-.25,.09,-.09,-.13,.07,-.066);
-      ctx.quadraticCurveTo(.17,-.036,.12,.028);
-      ctx.quadraticCurveTo(.09,-.04,.012,.014);
-      ctx.bezierCurveTo(-.08,.085,-.33,.12,-.52,.096);
-      ctx.fill();
-      ctx.strokeStyle='#fff3cf';
-      ctx.lineWidth=.016;
-      ctx.beginPath();
-      ctx.moveTo(-.39,.14);
-      ctx.bezierCurveTo(-.17,.13,-.06,.006,.02,.036);
-      ctx.quadraticCurveTo(.1,.081,.19,.046);
+      ctx.moveTo(u-step,rim[j-1]+.014);
+      ctx.lineTo(u,y+.012+.008*ripple);
       ctx.stroke();
-      for(let j=0;j<8;j++){
-        const cycle=phase*.87+j*.381+n*17.27;
-        const f=cycle-Math.floor(cycle);
-        ctx.globalAlpha=burst*(1-f);
-        ctx.beginPath();
-        ctx.arc(.03+f*(.16+.032*j),-.05-f*(1-f)*(.24+.03*j)+.12*f*f,.009+.006*(j%3),0,Math.PI*2);
-        ctx.fill();
-      }
-      ctx.restore();
+      if(strength<.4 || j%3!==0) continue;
+      const f=phase*1.6+Math.sin(j*19+i)*1.3;
+      const life=f-Math.floor(f);
+      ctx.fillStyle='#fff2cf';
+      ctx.globalAlpha=strength*(1-life);
+      ctx.beginPath();
+      ctx.arc(u+life*(.08+.07*ripple),y-.23*life*(1-life)*strength,.008+.005*Math.cos(j),0,Math.PI*2);
+      ctx.fill();
     }
+    ctx.restore();
   }
   function draw(now) {
     const t = quiet.matches ? 0 : now/1000;
@@ -402,9 +437,9 @@ if (term) {
     // Follow the slope of the first foreground wave at the hull.
     const u = anchor / harbourScale;
     const phase = 8.4+t*1.46;
-    const bow = swell(u-halfHull,phase);
-    const stern = swell(u+halfHull,phase);
-    const dy = harbourScale*(.053*(bow+stern)/2+.016);
+    const bow = swell(u-halfHull,phase,2);
+    const stern = swell(u+halfHull,phase,2);
+    const dy = harbourScale*(.053*(bow+stern)/2+.053);
     const roll = Math.atan2(.053*(stern-bow),2*halfHull);
     vessel.style.transform = 'translateY('+dy+'px) rotate('+roll+'rad)';
     contexts.forEach(ctx=>ctx.clearRect(0,0,width,height));
@@ -412,18 +447,24 @@ if (term) {
       const ctx = contexts[i<2 ? 0 : 1];
       const h = height * [.46,.62,.40,.32][i];
       const base = height * [.66,.745,.84,.97][i];
-      const scale = Math.max(width*1.12, height*[17,19,14,12][i]);
       const phase = i*4.2 + t*(.98+i*.24);
-      const offset = (scale-width)*[.18,.74,.46,.85][i]+(Math.sin(phase*.63)*.14+.035*Math.sin(phase*1.4))*height + tide*height*(i-1.6)*.16;
-      const unit = img.width/scale;
+      const offset = img.period*[.18,.17,.46,.85][i]+height*(
+        t*[-.16,-.37,-.51,.19][i]+.09*Math.sin(phase*.63)+tide*(i-1.6)*.16);
       for(let x=0;x<width;x+=2) {
         const u=x/height;
-        const chop = Math.sin(9*u-2.6*phase)*Math.cos(3.1*u+phase*.6);
-        const lift = .91*swell(u,phase)+.14*chop;
-        const y = base-h + lift*height*([.024,.039,.053,.041][i]);
-        ctx.drawImage(img,(x+offset+.033*height*chop)*unit,0,2*unit,img.height,x,y,2,base-y);
+        const lift=swell(u,phase,i);
+        const current=.064*Math.cos(3.4*u-1.18*phase+i)+.026*Math.cos(6.6*u-1.9*phase);
+        const src=((x+offset+height*current)%img.period+img.period)%img.period;
+        const y=base-h+lift*height*[.024,.039,.053,.041][i];
+        ctx.drawImage(img,src,0,2,img.height,x,y,2,base-y);
+        if(img.edge){
+          const edge=img.edge[Math.floor(src)];
+          img.rim[x/2]=(y+(base-y)*edge)/height;
+          const gust=.54+.29*Math.sin(u*1.63-.77*phase)+.17*Math.sin(u*5.31+phase*1.7);
+          img.energy[x/2]=Math.min(1,(-lift+.15)*gust)*(edge<.63?1:0);
+        }
       }
-      if (i===1 || i===2) breakers(ctx,img,phase,unit,offset,base,h,i);
+      if(img.edge) breakers(ctx,img,phase,i);
     });
     layers[0].classList.add('ready');
   }
@@ -440,16 +481,42 @@ if (term) {
     width = Math.round(port.clientWidth*ratio);
     height = Math.round(port.clientHeight*ratio);
     layers.forEach(c=>{c.width=width;c.height=height;});
-    scaled = textures.map((source,i) => {
+    // Масштаб гравюры зависит от высоты прибоя. На широком экране
+    // соединяем несколько рисунков вместо растяжения одного по ширине.
+    scaled = [[0,5],[1,4,3],[2,6,0],[3,5]].map((ids,i) => {
       const strip = document.createElement('canvas');
-      strip.width = Math.ceil(Math.max(width*1.12,height*[17,19,14,12][i]));
+      const tile = Math.round(height*[10.4,8.9,8.1,7.2][i]);
+      const overlap = Math.round(tile*.15);
+      strip.period = (tile-overlap)*ids.length;
+      strip.width = strip.period+4;
       strip.height = Math.ceil(height*[.46,.62,.40,.32][i]*1.4);
       const brush = strip.getContext('2d');
       brush.imageSmoothingQuality = 'high';
-      brush.drawImage(source,0,0,strip.width,strip.height);
+      const panel=document.createElement('canvas');
+      panel.width=tile;
+      panel.height=strip.height;
+      const paint=panel.getContext('2d');
+      paint.imageSmoothingQuality='high';
+      const fade=paint.createLinearGradient(0,0,tile,0);
+      fade.addColorStop(0,'transparent');
+      fade.addColorStop(.8*overlap/tile,'black');
+      fade.addColorStop(1-.8*overlap/tile,'black');
+      fade.addColorStop(1,'transparent');
+      for(let j=-1;j<ids.length;j++){
+        paint.clearRect(0,0,tile,panel.height);
+        paint.drawImage(textures[ids[(j+ids.length)%ids.length]],0,0,tile,panel.height);
+        paint.globalCompositeOperation='destination-in';
+        paint.fillStyle=fade;
+        paint.fillRect(0,0,tile,panel.height);
+        paint.globalCompositeOperation='source-over';
+        brush.drawImage(panel,j*(tile-overlap),0);
+      }
+      brush.drawImage(strip,0,0,4,strip.height,strip.period,0,4,strip.height);
       if(i===1 || i===2){
         const pixels=brush.getImageData(0,0,strip.width,strip.height).data;
         strip.edge=new Float32Array(strip.width);
+        strip.rim=new Float32Array(Math.ceil(width/2));
+        strip.energy=new Float32Array(strip.rim.length);
         for(let x=0;x<strip.width;x++){
           let y=0;
           while(y<strip.height && pixels[4*(y*strip.width+x)+3]<124) y++;
