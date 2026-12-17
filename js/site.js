@@ -61,7 +61,7 @@
         previous.remove();
         return;
       }
-      const timing = {duration:720,easing:'cubic-bezier(.22,.68,.26,1)',fill:'forwards'};
+      const timing = {duration:container.matches(".scenes") ? 1350 : 720,easing:'cubic-bezier(.22,.68,.26,1)',fill:'forwards'};
       const fade = previous.animate([{opacity:1},{opacity:0}],timing);
       fade.onfinish = () => previous.remove();
       next.animate([{transform:'scale(1.055)'},{transform:'scale(1)'}],{...timing,fill:'none',duration:1050});
@@ -100,19 +100,16 @@
       ['tur-5','Джакузи турецкого номера','Турецкий','turkish'],
       ['rus-4','Комната отдыха русского номера','Русский','russian_sauna']
     ];
-    const caption = document.querySelector('.slider a');
-    const switchPhoto = photoSwitcher(scene.parentElement);
+    const sceneBox = scene.parentElement;
+    const switchPhoto = photoSwitcher(sceneBox);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let index = 0;
-    document.querySelectorAll('.slider button').forEach((btn, n) => btn.onclick = () => {
-      index = (index + (n ? 1 : -1) + slides.length) % slides.length;
-      const [src,alt,name,slug] = slides[index];
-      switchPhoto('img/' + src + '.webp',alt,null,() => {
-        caption.textContent = name + ' номер';
-        caption.href = slug + '/index.html';
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches && caption.parentNode.animate)
-          caption.parentNode.animate([{opacity:.3},{opacity:1}],{duration:420});
-      });
-    });
+    setInterval(() => {
+      if (document.hidden || reduced.matches || sceneBox.getBoundingClientRect().bottom <= 0) return;
+      index = (index+1)%slides.length;
+      const [src,alt] = slides[index];
+      switchPhoto('img/' + src + '.webp',alt,null,() => {});
+    }, 6500);
   }
 })();
 
@@ -148,7 +145,6 @@ function swipePhotos(container, step) {
     start = null;
   }, {passive:true});
 }
-if (welcome) swipePhotos(welcome, dir => welcome.querySelectorAll('.slider button')[dir > 0 ? 1 : 0].click());
 document.querySelectorAll('.gallery').forEach(gallery => {
   const tabs = [...gallery.querySelectorAll('.gallery-thumbs button')];
   let selected = Math.max(0,tabs.findIndex(tab => tab.getAttribute('aria-current') === 'true'));
@@ -175,17 +171,33 @@ if (rates) {
     row.append(name);
     return row.insertCell();
   });
+  let change = 0;
+  const fields = [caption,...values];
   ['Днём','Вечером','Выходные'].forEach((label,i) => {
     const btn = document.createElement('button');
     btn.textContent = label;
     btn.onclick = () => {
       for (const other of periods.children) other.setAttribute('aria-pressed',String(other === btn));
-      if (rates.dataset.time != null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        values.forEach((v,n) => v.animate?.([{opacity:.25},{opacity:1}],{duration:390,delay:n*38,fill:'backwards'}));
-      }
+      if (rates.dataset.time === String(i)) return;
+      const instant = rates.dataset.time == null || matchMedia('(prefers-reduced-motion: reduce)').matches || !caption.animate;
       rates.dataset.time = i;
-      caption.textContent = rooms[0].querySelectorAll('th')[i].textContent;
-      rooms.forEach((room,j) => values[j].textContent = room.querySelectorAll('td')[i].textContent);
+      const id = ++change;
+      const render = () => {
+        caption.textContent = rooms[0].querySelectorAll('th')[i].textContent;
+        rooms.forEach((room,j) => values[j].textContent = room.querySelectorAll('td')[i].textContent);
+      };
+      if (instant) { render(); return; }
+      const fades = fields.map(el => {
+        const opacity = getComputedStyle(el).opacity;
+        el.getAnimations().forEach(a => a.cancel());
+        return el.animate([{opacity},{opacity:0}],{duration:270,easing:'ease-in-out',fill:'forwards'});
+      });
+      Promise.all(fades.map(a => a.finished)).then(() => {
+        if (id !== change) return;
+        fades.forEach(a => a.cancel());
+        render();
+        fields.forEach(el => el.animate([{opacity:0},{opacity:1}],{duration:410,easing:'ease-in-out'}));
+      }, () => {});
     };
     periods.append(btn);
   });
@@ -219,9 +231,9 @@ if (rates) {
     box.querySelector('summary').addEventListener('click',e => {
       if (reduced.matches) return;
       e.preventDefault();
-      const vase = box.closest('#skidki')?.querySelector('.amphora');
-      if (vase) vase.animate([{rotate:'0deg'},{rotate:'-9deg'},{rotate:'5deg'},{rotate:'-2deg'},{rotate:'0deg'}],
-        {duration:980,easing:'ease-in-out'});
+      const branch = box.closest('#skidki')?.querySelector('.sprig');
+      if (branch) branch.animate([0,-6,3,-2,1,0].map(deg => ({transform:'rotate('+deg+'deg)',easing:'ease-in-out'})),
+        {duration:1850,easing:'linear',composite:'replace',iterations:1});
       box.classList.toggle('closing',animation ? !box.classList.contains('closing') : box.open);
       if (animation) {animation.reverse(); return;}
       const start = box.offsetHeight;
@@ -296,33 +308,34 @@ if (term) {
   if (!textures) return;
   let scaled, width, height, visible = false, frame, last = 0;
   const contexts = layers.map(c=>c.getContext('2d'));
-  let harbourScale, anchor, travel;
+  let harbourScale, anchor, halfHull;
   function swell(u,phase) {
-    return Math.sin(u*2.85-phase)+.47*Math.sin(u*4.7+phase*1.27)+.2*Math.sin(u*8.6-phase*2);
+    return Math.sin(u*2.35-phase)+.36*Math.sin(u*4.4-phase*1.38)+.23*Math.sin(u*3.1+phase*.93)+.11*Math.sin(u*8.6-phase*2);
   }
   function draw(now) {
     const t = quiet.matches ? 0 : now/1000;
     const tide = quiet.matches ? 0 : Number(port.dataset.tide || 0);
     // Follow the slope of the first foreground wave at the hull.
-    const dx = -travel*(.55-.45*Math.cos(t*.34));
-    const u = (anchor+dx)/harbourScale;
+    const u = anchor / harbourScale;
     const phase = 8.4+t*1.14;
-    const dy = harbourScale*(.037*swell(u,phase)+.014);
-    const roll = 2.8*(swell(u+.22,phase)-swell(u-.22,phase));
-    vessel.style.transform = 'translate('+dx+'px,'+dy+'px) rotate('+roll+'deg)';
+    const bow = swell(u-halfHull,phase);
+    const stern = swell(u+halfHull,phase);
+    const dy = harbourScale*(.053*(bow+stern)/2+.016);
+    const roll = Math.atan2(.053*(stern-bow),2*halfHull);
+    vessel.style.transform = 'translateY('+dy+'px) rotate('+roll+'rad)';
     contexts.forEach(ctx=>ctx.clearRect(0,0,width,height));
     scaled.forEach((img,i) => {
       const ctx = contexts[i<2 ? 0 : 1];
       const h = height * [.46,.62,.40,.32][i];
-      const base = height * [.71,.79,.90,.98][i];
+      const base = height * [.66,.745,.84,.97][i];
       const scale = Math.max(width*1.12, height*[17,19,14,12][i]);
       const phase = i*4.2 + t*(.78+i*.18);
-      const offset = (scale-width)*[.18,.74,.46,.85][i]+Math.sin(phase)*height*.09 + tide*height*(i-1.6)*.16;
+      const offset = (scale-width)*[.18,.74,.46,.85][i]+(Math.sin(phase*.63)*.14+.035*Math.sin(phase*1.4))*height + tide*height*(i-1.6)*.16;
       const unit = img.width/scale;
       for(let x=0;x<width;x+=2) {
         const u=x/height;
         const lift = swell(u,phase);
-        const y = base-h + lift*height*(i===0 ? .032 : .061);
+        const y = base-h + lift*height*([.024,.039,.053,.041][i]);
         ctx.drawImage(img,(x+offset)*unit,0,2*unit,img.height,x,y,2,base-y);
       }
     });
@@ -332,7 +345,7 @@ if (term) {
     const ratio = Math.min(2,devicePixelRatio);
     harbourScale = port.clientHeight;
     anchor = tower.offsetLeft - tower.offsetWidth*.315;
-    travel = Math.min(tower.offsetWidth*.28,Math.max(0,anchor-tower.offsetWidth*.08));
+    halfHull = tower.offsetWidth*.047/harbourScale;
     width = Math.round(port.clientWidth*ratio);
     height = Math.round(port.clientHeight*ratio);
     layers.forEach(c=>{c.width=width;c.height=height;});
@@ -453,22 +466,3 @@ if (term) {
     clip.load();
   };
 })();
-
-// Если Яндекс недоступен, оставляем схему и ссылку на карты.
-const mapPreview = document.querySelector('.map-preview');
-if (mapPreview) {
-  const loadMap = new IntersectionObserver(async ([entry], observer) => {
-    if (!entry.isIntersecting) return;
-    observer.disconnect();
-    const src = mapPreview.dataset.map;
-    try {
-      await fetch(src, {method:'HEAD', mode:'no-cors', credentials:'omit'});
-    } catch { return; }
-    const map = document.createElement('iframe');
-    map.title = 'Александрия на карте Новосибирска, ул. Дмитрия Донского, 26/1';
-    map.allowFullscreen = true;
-    map.src = src;
-    mapPreview.replaceChildren(map);
-  }, {rootMargin:'500px'});
-  loadMap.observe(mapPreview);
-}
