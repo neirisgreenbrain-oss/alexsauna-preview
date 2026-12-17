@@ -109,7 +109,7 @@
       index = (index+1)%slides.length;
       const [src,alt] = slides[index];
       switchPhoto('img/' + src + '.webp',alt,null,() => {});
-    }, 6500);
+    }, 5000);
   }
 })();
 
@@ -297,7 +297,7 @@ if (term) {
   if (!port) return;
   const vessel = port.querySelector('.vessel');
   const tower = port.querySelector('.light');
-  const layers = [...port.querySelectorAll('canvas')];
+  const layers = [...port.querySelectorAll('.sea')];
   const quiet = matchMedia('(prefers-reduced-motion: reduce)');
   const textures = await Promise.all([4,0,6,3].map(async id => {
     const img = new Image();
@@ -312,12 +312,96 @@ if (term) {
   function swell(u,phase) {
     return Math.sin(u*2.35-phase)+.36*Math.sin(u*4.4-phase*1.38)+.23*Math.sin(u*3.1+phase*.93)+.11*Math.sin(u*8.6-phase*2);
   }
+  // Дальний полукруг полёта проходит за башней, ближний — перед ней.
+  const skies = [...tower.querySelectorAll('.gulls')].map(c=>c.getContext('2d'));
+  function flock(t) {
+    for (const sky of skies) sky.clearRect(0,0,920,368);
+    for (let i=0;i<3;i++) {
+      const a = t*[.43,.34,.39][i] + [3.55,.27,1.04][i];
+      const depth = Math.sin(a);
+      const sky = skies[depth>0 ? 1 : 0];
+      const flap = Math.sin(6.4*t+i*3)*Math.pow(.5+.5*Math.cos(t*1.6+i*4),2);
+      const size = .88+.18*depth-.045*i;
+      sky.save();
+      sky.translate(460+(176+38*i)*Math.cos(a),154+i*29+depth*39+12*Math.sin(a*3+i)-flap*2);
+      sky.rotate(.24*Math.cos(a)+.11*Math.sin(t*1.7+i));
+      sky.scale(size,size);
+      sky.fillStyle = '#e5b974';
+      sky.strokeStyle = '#683d21';
+      sky.lineWidth = 1.4;
+      for (const side of [-1,1]) {
+        const rise = 13+flap*18+side*3*Math.sin(a);
+        sky.beginPath();
+        sky.moveTo(0,2);
+        sky.quadraticCurveTo(side*13,-rise-6,side*33,-rise+3);
+        sky.quadraticCurveTo(side*16,-rise,0,7);
+        sky.fill();
+        sky.stroke();
+        sky.strokeStyle='#ffedbd';
+        sky.beginPath();
+        sky.moveTo(0,2);
+        sky.quadraticCurveTo(side*13,-rise-6,side*32,-rise+3);
+        sky.stroke();
+        sky.strokeStyle='#683d21';
+      }
+      sky.restore();
+    }
+  }
+  // Пена следует за непрозрачным краем гравюры, а не за условной ватерлинией.
+  function breakers(ctx,img,phase,unit,offset,base,h,i) {
+    const k=2.35;
+    for(let n=Math.floor(-phase/(2*Math.PI))-1;;n++){
+      const u=(phase-Math.PI/2+n*2*Math.PI)/k;
+      const x=u*height;
+      if(x>width+height) break;
+      if(x<-height) continue;
+      const chop = Math.sin(9*u-2.6*phase)*Math.cos(3.1*u+phase*.6);
+      const edge=img.edge[Math.round((x+offset+.033*height*chop)*unit)];
+      if(edge==null || edge>.68) continue;
+      const burst=.5+.5*Math.sin(phase*2.7+n*7.9+i);
+      const lift=.91*swell(u,phase)+.14*chop;
+      const y=base-(1-edge)*(h-height*lift*(i===2 ? .053 : .039));
+      const size=.79+.23*Math.cos(n*13.97+i*2);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(height*size*(.6+.47*burst),height*(.4+.68*burst));
+      ctx.globalAlpha=.08+.72*burst;
+      const lace=ctx.createLinearGradient(-.38,.1,.06,-.04);
+      lace.addColorStop(0,'#ffefcc00');
+      lace.addColorStop(1,'#fff4d6');
+      ctx.fillStyle=lace;
+      ctx.beginPath();
+      ctx.moveTo(-.52,.096);
+      ctx.bezierCurveTo(-.25,.09,-.09,-.13,.07,-.066);
+      ctx.quadraticCurveTo(.17,-.036,.12,.028);
+      ctx.quadraticCurveTo(.09,-.04,.012,.014);
+      ctx.bezierCurveTo(-.08,.085,-.33,.12,-.52,.096);
+      ctx.fill();
+      ctx.strokeStyle='#fff3cf';
+      ctx.lineWidth=.016;
+      ctx.beginPath();
+      ctx.moveTo(-.39,.14);
+      ctx.bezierCurveTo(-.17,.13,-.06,.006,.02,.036);
+      ctx.quadraticCurveTo(.1,.081,.19,.046);
+      ctx.stroke();
+      for(let j=0;j<8;j++){
+        const cycle=phase*.87+j*.381+n*17.27;
+        const f=cycle-Math.floor(cycle);
+        ctx.globalAlpha=burst*(1-f);
+        ctx.beginPath();
+        ctx.arc(.03+f*(.16+.032*j),-.05-f*(1-f)*(.24+.03*j)+.12*f*f,.009+.006*(j%3),0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
   function draw(now) {
     const t = quiet.matches ? 0 : now/1000;
     const tide = quiet.matches ? 0 : Number(port.dataset.tide || 0);
+    flock(t);
     // Follow the slope of the first foreground wave at the hull.
     const u = anchor / harbourScale;
-    const phase = 8.4+t*1.14;
+    const phase = 8.4+t*1.46;
     const bow = swell(u-halfHull,phase);
     const stern = swell(u+halfHull,phase);
     const dy = harbourScale*(.053*(bow+stern)/2+.016);
@@ -329,20 +413,27 @@ if (term) {
       const h = height * [.46,.62,.40,.32][i];
       const base = height * [.66,.745,.84,.97][i];
       const scale = Math.max(width*1.12, height*[17,19,14,12][i]);
-      const phase = i*4.2 + t*(.78+i*.18);
+      const phase = i*4.2 + t*(.98+i*.24);
       const offset = (scale-width)*[.18,.74,.46,.85][i]+(Math.sin(phase*.63)*.14+.035*Math.sin(phase*1.4))*height + tide*height*(i-1.6)*.16;
       const unit = img.width/scale;
       for(let x=0;x<width;x+=2) {
         const u=x/height;
-        const lift = swell(u,phase);
+        const chop = Math.sin(9*u-2.6*phase)*Math.cos(3.1*u+phase*.6);
+        const lift = .91*swell(u,phase)+.14*chop;
         const y = base-h + lift*height*([.024,.039,.053,.041][i]);
-        ctx.drawImage(img,(x+offset)*unit,0,2*unit,img.height,x,y,2,base-y);
+        ctx.drawImage(img,(x+offset+.033*height*chop)*unit,0,2*unit,img.height,x,y,2,base-y);
       }
+      if (i===1 || i===2) breakers(ctx,img,phase,unit,offset,base,h,i);
     });
     layers[0].classList.add('ready');
   }
   function resize() {
     const ratio = Math.min(2,devicePixelRatio);
+    skies.forEach(ctx=>{
+      ctx.canvas.width = Math.round(tower.offsetWidth*ratio);
+      ctx.canvas.height = Math.round(tower.offsetHeight*ratio);
+      ctx.scale(ctx.canvas.width/920,ctx.canvas.height/368);
+    });
     harbourScale = port.clientHeight;
     anchor = tower.offsetLeft - tower.offsetWidth*.315;
     halfHull = tower.offsetWidth*.047/harbourScale;
@@ -356,6 +447,15 @@ if (term) {
       const brush = strip.getContext('2d');
       brush.imageSmoothingQuality = 'high';
       brush.drawImage(source,0,0,strip.width,strip.height);
+      if(i===1 || i===2){
+        const pixels=brush.getImageData(0,0,strip.width,strip.height).data;
+        strip.edge=new Float32Array(strip.width);
+        for(let x=0;x<strip.width;x++){
+          let y=0;
+          while(y<strip.height && pixels[4*(y*strip.width+x)+3]<124) y++;
+          strip.edge[x]=y/strip.height;
+        }
+      }
       return strip;
     });
     draw(performance.now());
@@ -466,3 +566,22 @@ if (term) {
     clip.load();
   };
 })();
+
+// Если Яндекс недоступен, оставляем схему и ссылку на карты.
+const mapPreview = document.querySelector('.map-preview');
+if (mapPreview) {
+  const loadMap = new IntersectionObserver(async ([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    const src = mapPreview.dataset.map;
+    try {
+      await fetch(src, {method:'HEAD', mode:'no-cors', credentials:'omit'});
+    } catch { return; }
+    const map = document.createElement('iframe');
+    map.title = 'Александрия на карте Новосибирска, ул. Дмитрия Донского, 26/1';
+    map.allowFullscreen = true;
+    map.src = src;
+    mapPreview.replaceChildren(map);
+  }, {rootMargin:'500px'});
+  loadMap.observe(mapPreview);
+}

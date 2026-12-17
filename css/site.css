@@ -728,13 +728,14 @@ html:has(.viewbox[open]){overflow:hidden}
 @media(max-width:600px){.reel{height:40px;padding-inline:13px;left:10px;top:10px;font-size:13px}}
 @media(max-height:500px){.cinema video{max-height:100%}.cinema .dismiss-media{top:6px;right:6px}}
 
-.light .tower{clip-path:polygon(25% 0,75% 0,75% 77%,73% 80%,70% 79%,73% 88%,67% 85%,63% 89%,58% 85%,52% 88%,48% 87%,44% 86%,40% 90%,35% 88%,32% 85%,28% 85%,31% 79%,25% 78%)}
+.light .tower{clip-path:polygon(25% 0,75% 0,75% 40%,57% 40%,57% 57%,61% 57%,61% 65%,75% 65%,75% 77%,73% 80%,70% 79%,73% 88%,67% 85%,63% 89%,58% 85%,52% 88%,48% 87%,44% 86%,40% 90%,35% 88%,32% 85%,28% 85%,31% 79%,25% 78%,25% 58%,40% 58%,40% 40%,25% 40%)}
 .gym-image .strip{aspect-ratio:3/2}
 .amphora{aspect-ratio:4/5}
 .amphora img{position:absolute;inset:0;width:100%;clip-path:polygon(0 29%,41% 29%,48% 34%,59% 34%,59% 100%,0 100%)}
 .amphora .sprig{clip-path:polygon(0 0,100% 0,100% 100%,59% 100%,59% 34%,48% 34%,41% 29%,0 29%);transform-origin:36% 31%}
-.directions .route{align-self:stretch;flex:1;flex-direction:column;gap:10px;padding-bottom:10px}
-.route .map-preview{display:block;color:#482322}
+.map-preview span{color:#482322}
+.map-preview iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--fir-2)}
+.light .gulls{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .more summary{transition:color .35s,background-color .4s,box-shadow .4s}
 @media(hover:hover){
  .more summary:hover{color:#50201b;background:#cf97411a;box-shadow:0 0 0 7px #cf97411a}
