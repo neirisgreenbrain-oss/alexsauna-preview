@@ -291,35 +291,17 @@ if (term) {
   term.hidden = false;
   term.closest('section').classList.add('interactive');
 }
-// Прибой. Смещаем участки гравюры по фазе двух встречных волн.
-(async function shoreline() {
+// Поверхность моря и кораблик используют одну сетку высот.
+(function shoreline() {
   const port = document.querySelector('.harbour');
   if (!port) return;
   const vessel = port.querySelector('.vessel');
   const tower = port.querySelector('.light');
   const layers = [...port.querySelectorAll('.sea')];
   const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-  const textures = await Promise.all([4,0,6,3,2,1,5].map(async id => {
-    const img = new Image();
-    img.src = 'img/sea'+id+'.webp';
-    await img.decode();
-    return img;
-  })).catch(()=>null);
-  if (!textures) return;
-  let scaled, width, height, visible = false, frame, last = 0;
+  let width, height, visible = false, frame, last = 0;
   const contexts = layers.map(c=>c.getContext('2d'));
-  let harbourScale, anchor, halfHull;
-  // Длинная зыбь, попутная ветровая волна и короткая встречная рябь.
-  function swell(u,t,i) {
-    const x=u*[.78,1,1.14,1.43][i];
-    const group=Math.sin(.91*x-.31*t+1.6*i);
-    const a=2.45*x-t+.58*group+.31*Math.sin(1.47*x-.58*t);
-    const b=4.07*x-1.32*t+.77*Math.cos(.58*x+.24*t);
-    const chop=Math.sin(8.13*x-1.92*t+.7*Math.sin(b));
-    const level=(.7+.23*group)*Math.sin(a)+.41*Math.sin(b)+
-      .24*Math.cos(3.47*x+1.19*t)+.14*chop+.06*Math.sin(14.1*x-2.57*t);
-    return level-.18*(level*level-.52);
-  }
+  let harbourScale, anchor, halfHull, waterline;
   // Проекция крыла с подвижным запястьем и запаздывающими маховыми перьями.
   const skies = [...tower.querySelectorAll('.gulls')].map(c=>c.getContext('2d'));
   function gull(ctx,a,t,i) {
@@ -399,77 +381,170 @@ if (term) {
       gull(skies[Math.sin(a)>0?1:0],a,t,i);
     }
   }
-  // На наветренных склонах пена повторяет реальный контур воды.
-  function breakers(ctx,img,phase,i) {
-    const rim=img.rim;
-    const step=2/height;
+  // Трохоидальные волны. Единица длины — высота полосы моря.
+  // В каждой полосе волны разной длины идут с разной фазовой скоростью.
+  const bands = [
+    // уровень, амплитуда, частота в пространстве, цвет глубины
+    [.34,.064,1.42,'#98734e'], [.39,.115,1,'#674223'],
+    [.525,.102,1.12,'#69401d'], [.665,.081,1.54,'#80532c'],
+    [.79,.069,1.96,'#805735']
+  ].map(([level,amp,k,ink],i)=>({
+    level,amp,k,ink,
+    modes:[ [2.41,1,1], [3.98,.49,1], [3.13,.37,-1], [6.91,.24,1],
+      [10.6,.128,-1], [16.12,.084,1], [26.3,.047,1], [39.7,.03,-1] ]
+      .map(([freq,weight,dir],j)=>{
+        const wave=freq*k*(1+.07*Math.sin(i*12+j*4));
+        return {wave,weight,omega:dir*Math.sqrt(2.42*wave),seed:5.7*j*j+3.86*i*(j+1)};
+      })
+  }));
+  function surface(b,t,drift) {
+    const {x,y,foam,grain,amp,level,step}=b;
+    for(const mode of b.modes) mode.phase=mode.seed-mode.omega*t+drift*mode.wave;
+    for(let n=0;n<x.length;n++){
+      const u=n*step-.65;
+      let z=0, push=0, compression=0;
+      for(const m of b.modes){
+        const a=u*m.wave+m.phase;
+        const lift=m.weight*Math.cos(a);
+        z+=lift;
+        push-=m.weight*Math.sin(a);
+        compression+=lift*m.wave;
+      }
+      // Крутой передний склон, более пологая подошва, короткий обвал на вершине.
+      const crest=Math.max(0,z-.53);
+      const steep=Math.min(1,Math.max(0,amp*compression-.29+crest*.53));
+      x[n]=u+amp*(push*.64+crest*crest*.37);
+      y[n]=level-amp*(z+.15*(z*z-.85))+.032*steep*steep;
+      foam[n]=steep;
+      grain[n]=Math.sin(34*u+z*2-t*3)+.53*Math.cos(71*u-6*t+push);
+    }
+  }
+  function elevation(b,u){
+    let n=Math.max(0,Math.floor((u+.65)/b.step));
+    while(n && b.x[n]>u)n--;
+    while(n<b.x.length-2 && b.x[n+1]<u)n++;
+    const f=(u-b.x[n])/Math.max(.00001,b.x[n+1]-b.x[n]);
+    return b.y[n]+f*(b.y[n+1]-b.y[n]);
+  }
+  // Вертикальная качка и дифферент имеют разную инерцию.
+  const hull={y:0,vy:0,angle:0,spin:0};
+  function sail(b,dt){
+    const u=anchor/harbourScale;
+    const left=elevation(b,u-halfHull), right=elevation(b,u+halfHull);
+    const mid=elevation(b,u);
+    const a=elevation(b,u-halfHull*.48), c=elevation(b,u+halfHull*.48);
+    const target=(left+right+2*(a+c)+3*mid)/9-waterline-.044;
+    const angle=.25*Math.tanh((right-left+c-a)/(2.65*halfHull*.25));
+    if(!dt) Object.assign(hull,{y:target,vy:0,angle,spin:0});
+    for(let remaining=dt;remaining>0;remaining-=.01){
+      const h=Math.min(.01,remaining);
+      hull.vy+=h*((target-hull.y)*132-16*hull.vy);
+      hull.spin+=h*((angle-hull.angle)*81-11*hull.spin);
+      hull.y+=h*hull.vy;
+      hull.angle+=h*hull.spin;
+    }
+    vessel.style.transform='translateY('+hull.y*harbourScale+'px) rotate('+hull.angle+'rad)';
+  }
+  // Штрихи повторяют профиль волны, затухая с глубиной.
+  function water(ctx,b,t){
+    const {x,y,level,grain,foam}=b;
+    const count=x.length;
+    ctx.beginPath();
+    ctx.moveTo(x[0],1.1);
+    for(let j=0;j<count;j++)ctx.lineTo(x[j],y[j]);
+    ctx.lineTo(x[count-1],1.1);
+    ctx.closePath();
+    ctx.fillStyle=b.shade;
+    ctx.fill();
     ctx.save();
-    ctx.scale(height,height);
-    ctx.lineCap='round';
-    for(let j=2;j<rim.length-2;j++){
-      const u=j*step;
-      const strength=img.energy[j];
-      if(strength<.1) continue;
-      const ripple=Math.sin(32*u-8*phase)+.54*Math.sin(67*u+3*phase);
-      const y=rim[j];
-      ctx.globalAlpha=Math.min(.92,strength*(.78+.2*ripple));
-      ctx.strokeStyle='#fff5d6';
-      ctx.lineWidth=.012+.024*strength;
+    ctx.clip();
+    // Отражения дробятся по нормали к волне, на склоне остаются тёмные впадины.
+    const span=Math.max(2,Math.round(.09/b.step));
+    for(let j=span;j<count-span;j++){
+      const slope=(y[j+span]-y[j-span])/(2*span*b.step);
+      b.glint[j]=slope+.19*grain[j]+.13*Math.sin(x[j]*15+t*2.7);
+    }
+    for(let l=0;l<12;l++){
+      const depth=.013+l*.022;
       ctx.beginPath();
-      ctx.moveTo(u-step,rim[j-1]+.014);
-      ctx.lineTo(u,y+.012+.008*ripple);
+      let active=false;
+      for(let j=span;j<count-span;j++){
+        const side=l%3===0?-1:1;
+        const light=side*(b.glint[j]+.31*Math.sin(17*x[j]+l*1.4-t*3.1));
+        if(light<.07+.013*l){active=false;continue;}
+        const curl=grain[j]*.012+.023*Math.sin(9*x[j]+l*.56-t*2);
+        const line=y[j]+depth+curl+(level-y[j])*l*.059;
+        const px=x[j]-depth*.6;
+        if(!active)ctx.moveTo(px,line);
+        else ctx.lineTo(px,line);
+        active=true;
+      }
+      ctx.lineWidth=l%3===0?.049:.018;
+      ctx.strokeStyle=l%3===0?'#47230770':l%2?'#ffedbcac':'#f3c27b99';
       ctx.stroke();
-      if(strength<.4 || j%3!==0) continue;
-      const f=phase*1.6+Math.sin(j*19+i)*1.3;
-      const life=f-Math.floor(f);
-      ctx.fillStyle='#fff2cf';
-      ctx.globalAlpha=strength*(1-life);
-      ctx.beginPath();
-      ctx.arc(u+life*(.08+.07*ripple),y-.23*life*(1-life)*strength,.008+.005*Math.cos(j),0,Math.PI*2);
-      ctx.fill();
     }
     ctx.restore();
+    // Ломкая полоса пены и заворачивающаяся кромка.
+    ctx.beginPath();
+    for(let j=0;j<count;j++)ctx.lineTo(x[j],y[j]+grain[j]*.008);
+    ctx.strokeStyle='#ffebbaab';
+    ctx.lineWidth=.011;
+    ctx.stroke();
+    ctx.beginPath();
+    for(let j=1;j<count-1;j++){
+      const e=foam[j];
+      if(e<.14)continue;
+      const lip=.095*e*e;
+      const rise=e*(.025+.016*grain[j]);
+      ctx.moveTo(x[j-1],y[j-1]+.014);
+      ctx.quadraticCurveTo(x[j]+lip*.62,y[j]-rise,x[j]+lip,y[j]+lip*.24-rise*.54);
+    }
+    ctx.lineWidth=.023;
+    ctx.strokeStyle='#fff4d5cc';
+    ctx.stroke();
   }
-  function draw(now) {
-    const t = quiet.matches ? 0 : now/1000;
-    const tide = quiet.matches ? 0 : Number(port.dataset.tide || 0);
-    flock(t);
-    // Follow the slope of the first foreground wave at the hull.
-    const u = anchor / harbourScale;
-    const phase = 8.4+t*1.46;
-    const bow = swell(u-halfHull,phase,2);
-    const stern = swell(u+halfHull,phase,2);
-    const dy = harbourScale*(.053*(bow+stern)/2+.053);
-    const roll = Math.atan2(.053*(stern-bow),2*halfHull);
-    vessel.style.transform = 'translateY('+dy+'px) rotate('+roll+'rad)';
-    contexts.forEach(ctx=>ctx.clearRect(0,0,width,height));
-    scaled.forEach((img,i) => {
-      const ctx = contexts[i<2 ? 0 : 1];
-      const h = height * [.46,.62,.40,.32][i];
-      const base = height * [.66,.745,.84,.97][i];
-      const phase = i*4.2 + t*(.98+i*.24);
-      const offset = img.period*[.18,.17,.46,.85][i]+height*(
-        t*[-.16,-.37,-.51,.19][i]+.09*Math.sin(phase*.63)+tide*(i-1.6)*.16);
-      for(let x=0;x<width;x+=2) {
-        const u=x/height;
-        const lift=swell(u,phase,i);
-        const current=.064*Math.cos(3.4*u-1.18*phase+i)+.026*Math.cos(6.6*u-1.9*phase);
-        const src=((x+offset+height*current)%img.period+img.period)%img.period;
-        const y=base-h+lift*height*[.024,.039,.053,.041][i];
-        ctx.drawImage(img,src,0,2,img.height,x,y,2,base-y);
-        if(img.edge){
-          const edge=img.edge[Math.floor(src)];
-          img.rim[x/2]=(y+(base-y)*edge)/height;
-          const gust=.54+.29*Math.sin(u*1.63-.77*phase)+.17*Math.sin(u*5.31+phase*1.7);
-          img.energy[x/2]=Math.min(1,(-lift+.15)*gust)*(edge<.63?1:0);
-        }
+  const drops=[];
+  function spray(ctx,b,dt){
+    if(dt){
+      for(let j=2;j<b.x.length-2;j+=2){
+        const e=b.foam[j];
+        if(e<.56 || drops.length>=220 || Math.random()>dt*4*e)continue;
+        drops.push({x:b.x[j],y:b.y[j]-.016,vx:.18+Math.random()*.61,
+          vy:-e*(.32+.59*Math.random()),r:.005+.01*Math.random(),age:0});
       }
-      if(img.edge) breakers(ctx,img,phase,i);
+    }
+    ctx.fillStyle='#ffedc8';
+    for(let j=drops.length-1;j>=0;j--){
+      const d=drops[j];
+      d.age+=dt;
+      d.vy+=dt*3.4;
+      d.x+=d.vx*dt;
+      d.y+=d.vy*dt;
+      if(d.age>.48 || d.y>elevation(b,d.x)){drops.splice(j,1);continue;}
+      ctx.globalAlpha=.88*(1-d.age/.48);
+      ctx.beginPath();
+      ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+  function draw(now){
+    const t=quiet.matches?0:now/1000;
+    const dt=!quiet.matches && last && now>last ? Math.min(.09,(now-last)/1000) : 0;
+    const tide=quiet.matches?0:Number(port.dataset.tide||0);
+    flock(t);
+    contexts.forEach(ctx=>ctx.clearRect(0,0,width/height,1));
+    bands.forEach((b,i)=>{
+      const ctx=contexts[i<2?0:1];
+      surface(b,t,tide*(i-1.6)*.16);
+      if(i===2)sail(b,dt);
+      water(ctx,b,t);
+      if(i===1)spray(ctx,b,dt);
     });
     layers[0].classList.add('ready');
   }
   function resize() {
-    const ratio = Math.min(2,devicePixelRatio);
+    const ratio = Math.min(2,Math.max(1.5,devicePixelRatio));
     skies.forEach(ctx=>{
       ctx.canvas.width = Math.round(tower.offsetWidth*ratio);
       ctx.canvas.height = Math.round(tower.offsetHeight*ratio);
@@ -481,60 +556,36 @@ if (term) {
     width = Math.round(port.clientWidth*ratio);
     height = Math.round(port.clientHeight*ratio);
     layers.forEach(c=>{c.width=width;c.height=height;});
-    // Масштаб гравюры зависит от высоты прибоя. На широком экране
-    // соединяем несколько рисунков вместо растяжения одного по ширине.
-    scaled = [[0,5],[1,4,3],[2,6,0],[3,5]].map((ids,i) => {
-      const strip = document.createElement('canvas');
-      const tile = Math.round(height*[10.4,8.9,8.1,7.2][i]);
-      const overlap = Math.round(tile*.15);
-      strip.period = (tile-overlap)*ids.length;
-      strip.width = strip.period+4;
-      strip.height = Math.ceil(height*[.46,.62,.40,.32][i]*1.4);
-      const brush = strip.getContext('2d');
-      brush.imageSmoothingQuality = 'high';
-      const panel=document.createElement('canvas');
-      panel.width=tile;
-      panel.height=strip.height;
-      const paint=panel.getContext('2d');
-      paint.imageSmoothingQuality='high';
-      const fade=paint.createLinearGradient(0,0,tile,0);
-      fade.addColorStop(0,'transparent');
-      fade.addColorStop(.8*overlap/tile,'black');
-      fade.addColorStop(1-.8*overlap/tile,'black');
-      fade.addColorStop(1,'transparent');
-      for(let j=-1;j<ids.length;j++){
-        paint.clearRect(0,0,tile,panel.height);
-        paint.drawImage(textures[ids[(j+ids.length)%ids.length]],0,0,tile,panel.height);
-        paint.globalCompositeOperation='destination-in';
-        paint.fillStyle=fade;
-        paint.fillRect(0,0,tile,panel.height);
-        paint.globalCompositeOperation='source-over';
-        brush.drawImage(panel,j*(tile-overlap),0);
-      }
-      brush.drawImage(strip,0,0,4,strip.height,strip.period,0,4,strip.height);
-      if(i===1 || i===2){
-        const pixels=brush.getImageData(0,0,strip.width,strip.height).data;
-        strip.edge=new Float32Array(strip.width);
-        strip.rim=new Float32Array(Math.ceil(width/2));
-        strip.energy=new Float32Array(strip.rim.length);
-        for(let x=0;x<strip.width;x++){
-          let y=0;
-          while(y<strip.height && pixels[4*(y*strip.width+x)+3]<124) y++;
-          strip.edge[x]=y/strip.height;
-        }
-      }
-      return strip;
+    waterline=(tower.offsetTop+tower.offsetHeight*.86)/harbourScale;
+    drops.length=0;
+    contexts.forEach(ctx=>{
+      ctx.scale(height,height);
+      ctx.lineJoin='round';
+      ctx.lineCap='round';
     });
+    bands.forEach((b,i)=>{
+      b.step=1.45/harbourScale;
+      const count=Math.ceil((width/height+1.3)/b.step)+1;
+      for(const key of ['x','y','foam','grain','glint']) b[key]=new Float32Array(count);
+      const ctx=contexts[i<2?0:1];
+      b.shade=ctx.createLinearGradient(0,b.level-b.amp*2,0,b.level+b.amp*1.6);
+      b.shade.addColorStop(0,'#fff0c3');
+      b.shade.addColorStop(.26,'#ffe4af');
+      b.shade.addColorStop(.64,b.ink);
+      b.shade.addColorStop(1,'#c69655');
+    });
+    last=0;
     draw(performance.now());
   }
   function animate(now) {
+    if (!visible || quiet.matches) { update(); return; }
     if (now-last>=32) { draw(now); last=now; }
     frame = requestAnimationFrame(animate);
   }
   function update() {
     cancelAnimationFrame(frame);
     if (visible && !quiet.matches) frame=requestAnimationFrame(animate);
-    else draw(0);
+    else { last=0; drops.length=0; draw(0); }
   }
   resize();
   new ResizeObserver(resize).observe(port);
