@@ -47,11 +47,15 @@
       const id = ++request;
       const next = new Image();
       next.alt = alt;
-      if (srcset) {next.sizes = '(max-width:900px) 100vw, 680px'; next.srcset = srcset;}
+      if (srcset) {
+        next.sizes = container.matches('.scenes') ? '(max-width:760px) max(518px, 144vw), max(960px, 71vw)' : '(max-width:900px) 100vw, 680px';
+        next.srcset = srcset;
+      }
       next.src = src;
       try { await next.decode(); } catch { return; }
       if (id !== request) return;
-      const previous = container.querySelector('img');
+      const current = container.querySelector('img');
+      const previous = current.closest('picture') || current;
       container.querySelectorAll('.leaving').forEach(image => image.remove());
       previous.classList.add('leaving');
       previous.setAttribute('aria-hidden','true');
@@ -95,20 +99,26 @@
   const scene = document.querySelector('.scenes img');
   if (scene) {
     const slides = [
-      ['fin-t0',scene.alt,'Финский','finskaya_sauna'],
-      ['jap-3','Общий вид японского номера с зоной отдыха и джакузи','Японский','japan_sauna'],
-      ['tur-5','Джакузи турецкого номера','Турецкий','turkish'],
-      ['rus-4','Комната отдыха русского номера','Русский','russian_sauna']
+      ['fin',scene.alt],
+      ['jap','Общий вид японского номера с зоной отдыха и джакузи'],
+      ['tur','Джакузи турецкого номера'],
+      ['rus','Комната отдыха русского номера']
     ];
-    const sceneBox = scene.parentElement;
+    const sceneBox = scene.closest('.scenes');
     const switchPhoto = photoSwitcher(sceneBox);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let index = 0;
-    setInterval(() => {
-      if (document.hidden || reduced.matches || sceneBox.getBoundingClientRect().bottom <= 0) return;
+    let pending = false;
+    setInterval(async () => {
+      if (pending || !sceneBox.querySelector('img').complete || document.hidden || reduced.matches || sceneBox.getBoundingClientRect().bottom <= 0) return;
       index = (index+1)%slides.length;
       const [src,alt] = slides[index];
-      switchPhoto('img/' + src + '.webp',alt,null,() => {});
+      const light = matchMedia('(max-width:760px)').matches || navigator.connection?.saveData;
+      const photo = 'img/hero-' + src + (light ? '-mobile.webp' : '.jpg');
+      const sizes = !light && src === 'jap' ? photo+' 1178w, img/jap-3.webp 1600w' : null;
+      pending = true;
+      try { await switchPhoto(photo,alt,sizes,() => {}); }
+      finally { pending = false; }
     }, 5000);
   }
 })();
@@ -119,13 +129,32 @@ document.querySelectorAll('.showroom').forEach(box => {
   const count = strip.children.length;
   const output = box.querySelector('output');
   const index = () => Math.round(strip.scrollLeft / strip.clientWidth);
+  // Браузер считает соседние кадры в горизонтальной ленте видимыми заранее.
+  function load(n) {
+    const img = strip.children[(n + count) % count];
+    if (!img?.dataset.src) return;
+    img.loading = 'eager';
+    img.src = img.dataset.src;
+    delete img.dataset.src;
+  }
+  function nearby(){
+    const n=index();
+    load(n-1);
+    load(n+1);
+  }
+  box.addEventListener('pointerenter',nearby,{once:true});
+  box.addEventListener('touchstart',nearby,{passive:true});
+  box.addEventListener('focusin',nearby);
   strip.addEventListener('scroll', () => {
+    load(index());
+    nearby();
     const label = (index() + 1) + ' / ' + count;
     if (output.textContent !== label) output.textContent = label;
   }, {passive:true});
   box.querySelectorAll('button').forEach((button, n) => {
     button.onclick = () => {
       const next = (index() + (n ? 1 : -1) + count) % count;
+      load(next);
       strip.scrollTo({left:next * strip.clientWidth, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
     };
   });
@@ -385,16 +414,16 @@ if (term) {
   // В каждой полосе волны разной длины идут с разной фазовой скоростью.
   const bands = [
     // уровень, амплитуда, частота в пространстве, цвет глубины
-    [.34,.064,1.42,'#98734e'], [.39,.115,1,'#674223'],
-    [.525,.102,1.12,'#69401d'], [.665,.081,1.54,'#80532c'],
-    [.79,.069,1.96,'#805735']
+    [.38,.054,1.29,'#98734e'], [.428,.097,.96,'#674223'],
+    [.545,.089,1.08,'#69401d'], [.68,.068,1.39,'#80532c'],
+    [.8,.057,1.86,'#805735']
   ].map(([level,amp,k,ink],i)=>({
     level,amp,k,ink,
-    modes:[ [2.41,1,1], [3.98,.49,1], [3.13,.37,-1], [6.91,.24,1],
-      [10.6,.128,-1], [16.12,.084,1], [26.3,.047,1], [39.7,.03,-1] ]
+    modes:[ [2.41,.94,1], [3.98,.49,1], [3.13,.37,-1], [6.91,.24,1],
+      [10.6,.128,-1], [16.12,.084,1], [26.3,.037,1], [39.7,.018,-1], [1.32,.26,1], [2.05,.23,1] ]
       .map(([freq,weight,dir],j)=>{
-        const wave=freq*k*(1+.07*Math.sin(i*12+j*4));
-        return {wave,weight,omega:dir*Math.sqrt(2.42*wave),seed:5.7*j*j+3.86*i*(j+1)};
+        const wave=freq*k*(1+.115*Math.sin(i*12+j*4));
+        return {wave,weight,omega:dir*Math.sqrt(1.94*wave),seed:5.7*j*j+3.86*i*(j+1)};
       })
   }));
   function surface(b,t,drift) {
@@ -410,13 +439,17 @@ if (term) {
         push-=m.weight*Math.sin(a);
         compression+=lift*m.wave;
       }
+      // Группы ветровых волн с тихими промежутками движутся медленнее гребней.
+      const envelope=.97+.14*Math.sin(.84*u-.39*t+b.k*4)+.09*Math.cos(1.23*u-.5*t+level*14);
+      z*=envelope;
+      push*=envelope;
       // Крутой передний склон, более пологая подошва, короткий обвал на вершине.
       const crest=Math.max(0,z-.53);
-      const steep=Math.min(1,Math.max(0,amp*compression-.29+crest*.53));
-      x[n]=u+amp*(push*.64+crest*crest*.37);
-      y[n]=level-amp*(z+.15*(z*z-.85))+.032*steep*steep;
+      const steep=Math.min(1,Math.max(0,amp*compression*envelope-.265+crest*.52));
+      x[n]=u+amp*(push*.58+crest*crest*.29);
+      y[n]=level-amp*(z+.12*(z*z-.85))+.032*steep*steep;
       foam[n]=steep;
-      grain[n]=Math.sin(34*u+z*2-t*3)+.53*Math.cos(71*u-6*t+push);
+      grain[n]=Math.sin(34*u+z*2-t*2.5)+.53*Math.cos(71*u-4.8*t+push);
     }
   }
   function elevation(b,u){
@@ -433,7 +466,7 @@ if (term) {
     const left=elevation(b,u-halfHull), right=elevation(b,u+halfHull);
     const mid=elevation(b,u);
     const a=elevation(b,u-halfHull*.48), c=elevation(b,u+halfHull*.48);
-    const target=(left+right+2*(a+c)+3*mid)/9-waterline-.044;
+    const target=(left+right+2*(a+c)+3*mid)/9-waterline-.029;
     const angle=.25*Math.tanh((right-left+c-a)/(2.65*halfHull*.25));
     if(!dt) Object.assign(hull,{y:target,vy:0,angle,spin:0});
     for(let remaining=dt;remaining>0;remaining-=.01){
@@ -579,7 +612,7 @@ if (term) {
   }
   function animate(now) {
     if (!visible || quiet.matches) { update(); return; }
-    if (now-last>=32) { draw(now); last=now; }
+    if (now-last>=15) { draw(now); last=now; }
     frame = requestAnimationFrame(animate);
   }
   function update() {

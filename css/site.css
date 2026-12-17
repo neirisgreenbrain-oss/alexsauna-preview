@@ -164,7 +164,7 @@ h2{font-size:clamp(36px,4.2vw,64px)}
 .home .top{position:fixed;width:100%;background:transparent;transition:background .3s}
 .home .top.scrolled{background:#36191a}
 .top .wrap{height:88px;gap:2vw}
-.brand{display:flex;align-items:center;width:auto;font:500 26px Lora;letter-spacing:-1px;text-decoration:none;gap:8px}
+.brand{display:flex;align-items:center;width:auto;font:500 26px var(--display);letter-spacing:-1px;text-decoration:none;gap:8px}
 
 .nav{margin:auto;gap:2vw}
 .nav a,.top a{color:var(--fir)}
@@ -212,6 +212,7 @@ h2{font-size:clamp(36px,4.2vw,64px)}
 .rates{padding-bottom:0}
 .rates details{border-bottom:1px solid var(--line);padding:16px 0}
 summary{cursor:pointer;font:500 25px Lora}
+.home .rates summary{font-family:var(--display)}
 .rates .btn,.steps{margin-top:32px}
 .tag-body{display:grid;gap:12px;border-top:1px solid var(--line);padding:18px 0}
 .tag-name{font:500 26px Lora}
@@ -473,7 +474,7 @@ body:has(.top.scrolled) .dock{display:none}
 
 /* Снимок и обе фазы перехода всегда под общей неподвижной маской. */
 .scenes{isolation:isolate;overflow:hidden;contain:paint;background:#251314}
-.scenes img,.gallery-main img{position:absolute;inset:0}
+.scenes picture,.scenes img,.gallery-main img{position:absolute;inset:0}
 .scenes img{translate:0 var(--drift,0px)}
 .scenes:after{z-index:2;pointer-events:none}
 .scenes .leaving,.gallery-main .leaving{z-index:1}
@@ -531,7 +532,7 @@ dialog[open]::backdrop{animation:veil .4s}
 }
 .gallery-main{touch-action:pan-y pinch-zoom}
 .home .rates{position:relative;isolation:isolate;overflow:hidden}
-.home .rates:before{content:"";position:absolute;z-index:-1;pointer-events:none;right:-1%;bottom:-65px;width:clamp(125px,15vw,260px);aspect-ratio:1/2;background:url(../img/branch.webp) center/contain no-repeat;opacity:.13;transform-origin:50% 100%}
+.home .rates:before{content:"";position:absolute;z-index:-1;pointer-events:none;right:-1%;bottom:-65px;width:clamp(125px,15vw,260px);aspect-ratio:1/2;background:url(../img/branch-small.webp) center/contain no-repeat;opacity:.13;transform-origin:50% 100%}
 @media(max-width:900px){.home .rates:before{right:0;bottom:-75px;width:113px;opacity:.5}}
 @media(max-width:365px){.home .rates:before{right:-16px;opacity:.28}}
 @media(prefers-reduced-motion:no-preference){
@@ -611,11 +612,10 @@ dialog[open]::backdrop{animation:veil .4s}
 /* Александрийская гавань */
 .harbour{height:clamp(34px,3.8vw,64px);background:linear-gradient(transparent 61%,var(--fir) 61%)}
 .harbour .light{bottom:19%}
-.light .vessel{position:absolute;inset:0;clip-path:polygon(12% 63%,25% 63%,25% 84%,23% 88%,21% 88%,18.7% 86%,16% 88%,13.5% 88%,12% 84%);transform-origin:18.5% 86%}
-.light img{mask-image:linear-gradient(black 93%,transparent 99%)}
+.light .vessel{position:absolute;left:11.15%;width:14.7%;bottom:10%;transform-origin:50% 84%}
+.light .tower{mask-image:linear-gradient(black 93%,transparent 99%)}
 .sea{position:absolute;inset:0;width:100%;height:100%}
-.offshore{background:url(../img/sea4.webp) center 65% / auto 42% repeat-x}
-.offshore.ready{background:none}
+.strip img[data-src]{visibility:hidden}
 .winter thead th:not(:first-child){text-align:right}
 .winter thead th,.prices .special th,.prices .special td{color:var(--brass);font-weight:500}
 .winter th:first-child{width:42%}
@@ -646,7 +646,7 @@ html.menu-open,html.menu-open body{overflow:hidden}
 .menu-btn:after{content:"";width:15px;height:7px;border-block:1px solid currentColor}
 .top .nav{display:flex;position:fixed;inset:0;height:100vh;height:100dvh;z-index:60;margin:0;padding:0 max(7vw,22px) max(24px,env(safe-area-inset-bottom));flex-direction:column;align-items:stretch;gap:0;overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 85% 50%,#57282a,transparent 64%),#291414;isolation:isolate;visibility:hidden;transform:translateX(101%);transition:transform .48s cubic-bezier(.4,0,.2,1),visibility 0s .48s}
 .top .nav.open{visibility:visible;transform:none;transition:transform .65s cubic-bezier(.19,.85,.23,1)}
-.nav:before{content:"";position:absolute;z-index:-1;right:-4vw;top:15%;width:min(43vw,245px);height:min(64vh,520px);background:url(../img/branch.webp) center right/contain no-repeat;opacity:.23;transform:rotate(-8deg)}
+.nav:before{content:"";position:absolute;z-index:-1;right:-4vw;top:15%;width:min(43vw,245px);height:min(64vh,520px);background:url(../img/branch-small.webp) center right/contain no-repeat;opacity:.23;transform:rotate(-8deg)}
 .drawer-head{display:flex;align-items:center;justify-content:space-between;flex:none;height:clamp(76px,12dvh,124px);margin-bottom:auto}
 .drawer-head img{width:clamp(124px,34vw,178px);height:auto}
 .dismiss{width:44px;height:44px;display:grid;place-items:center;cursor:pointer;border:1px solid #e8c58880;border-radius:50%;background:none;color:var(--honey)}
