@@ -414,9 +414,9 @@ if (term) {
   // В каждой полосе волны разной длины идут с разной фазовой скоростью.
   const bands = [
     // уровень, амплитуда, частота в пространстве, цвет глубины
-    [.38,.054,1.29,'#98734e'], [.428,.097,.96,'#674223'],
-    [.545,.089,1.08,'#69401d'], [.68,.068,1.39,'#80532c'],
-    [.8,.057,1.86,'#805735']
+    [.38,.054,1.29,'#98734e'], [.428,.097,.96,'#89613a'],
+    [.545,.089,1.08,'#825931'], [.68,.068,1.39,'#926940'],
+    [.8,.057,1.86,'#99724c']
   ].map(([level,amp,k,ink],i)=>({
     level,amp,k,ink,
     modes:[ [2.41,.94,1], [3.98,.49,1], [3.13,.37,-1], [6.91,.24,1],
@@ -478,7 +478,7 @@ if (term) {
     }
     vessel.style.transform='translateY('+hull.y*harbourScale+'px) rotate('+hull.angle+'rad)';
   }
-  // Штрихи повторяют профиль волны, затухая с глубиной.
+  // Свет плавно затухает от гребня к основанию волны.
   function water(ctx,b,t){
     const {x,y,level,grain,foam}=b;
     const count=x.length;
@@ -491,50 +491,40 @@ if (term) {
     ctx.fill();
     ctx.save();
     ctx.clip();
-    // Отражения дробятся по нормали к волне, на склоне остаются тёмные впадины.
-    const span=Math.max(2,Math.round(.09/b.step));
+    // Непрерывная полоса света с меняющейся шириной вдоль склона.
+    const span=Math.max(2,Math.round(.13/b.step));
     for(let j=span;j<count-span;j++){
       const slope=(y[j+span]-y[j-span])/(2*span*b.step);
-      b.glint[j]=slope+.19*grain[j]+.13*Math.sin(x[j]*15+t*2.7);
+      b.glint[j]=.5+.34*Math.tanh(2.4*slope)+.16*Math.sin(x[j]*5-t*1.6);
     }
-    for(let l=0;l<12;l++){
-      const depth=.013+l*.022;
+    for(let l=5;l>0;l--){
       ctx.beginPath();
-      let active=false;
+      ctx.moveTo(x[span],-.5);
       for(let j=span;j<count-span;j++){
-        const side=l%3===0?-1:1;
-        const light=side*(b.glint[j]+.31*Math.sin(17*x[j]+l*1.4-t*3.1));
-        if(light<.07+.013*l){active=false;continue;}
-        const curl=grain[j]*.012+.023*Math.sin(9*x[j]+l*.56-t*2);
-        const line=y[j]+depth+curl+(level-y[j])*l*.059;
-        const px=x[j]-depth*.6;
-        if(!active)ctx.moveTo(px,line);
-        else ctx.lineTo(px,line);
-        active=true;
+        const depth=l*(.009+.021*b.glint[j]);
+        ctx.lineTo(x[j],y[j]+depth);
       }
-      ctx.lineWidth=l%3===0?.049:.018;
-      ctx.strokeStyle=l%3===0?'#47230770':l%2?'#ffedbcac':'#f3c27b99';
-      ctx.stroke();
+      ctx.lineTo(x[count-span-1],-.5);
+      ctx.closePath();
+      ctx.fillStyle=l===1?'#fff0c644':'#ffe6b31e';
+      ctx.fill();
     }
     ctx.restore();
-    // Ломкая полоса пены и заворачивающаяся кромка.
+    // Мягкая кромка с пеной только на переломе волны.
     ctx.beginPath();
-    for(let j=0;j<count;j++)ctx.lineTo(x[j],y[j]+grain[j]*.008);
-    ctx.strokeStyle='#ffebbaab';
-    ctx.lineWidth=.011;
+    for(let j=0;j<count;j++)ctx.lineTo(x[j],y[j]+grain[j]*.002);
+    ctx.strokeStyle='#ffedbf88';
+    ctx.lineWidth=.012;
     ctx.stroke();
     ctx.beginPath();
-    for(let j=1;j<count-1;j++){
-      const e=foam[j];
-      if(e<.14)continue;
-      const lip=.095*e*e;
-      const rise=e*(.025+.016*grain[j]);
-      ctx.moveTo(x[j-1],y[j-1]+.014);
-      ctx.quadraticCurveTo(x[j]+lip*.62,y[j]-rise,x[j]+lip,y[j]+lip*.24-rise*.54);
+    for(let j=0;j<count;j++){
+      const e=foam[j]*foam[j];
+      ctx.lineTo(x[j]+.066*e,y[j]-e*(.018+.005*grain[j]));
     }
-    ctx.lineWidth=.023;
-    ctx.strokeStyle='#fff4d5cc';
-    ctx.stroke();
+    for(let j=count-1;j>=0;j--)ctx.lineTo(x[j],y[j]+.019*foam[j]);
+    ctx.closePath();
+    ctx.fillStyle='#fff4d5ba';
+    ctx.fill();
   }
   const drops=[];
   function spray(ctx,b,dt){
@@ -603,8 +593,8 @@ if (term) {
       const ctx=contexts[i<2?0:1];
       b.shade=ctx.createLinearGradient(0,b.level-b.amp*2,0,b.level+b.amp*1.6);
       b.shade.addColorStop(0,'#fff0c3');
-      b.shade.addColorStop(.26,'#ffe4af');
-      b.shade.addColorStop(.64,b.ink);
+      b.shade.addColorStop(.23,'#f2cd91');
+      b.shade.addColorStop(.74,b.ink);
       b.shade.addColorStop(1,'#c69655');
     });
     last=0;
