@@ -119,7 +119,7 @@
       pending = true;
       try { await switchPhoto(photo,alt,sizes,() => {}); }
       finally { pending = false; }
-    }, 5000);
+    }, 4500);
   }
 })();
 
@@ -219,13 +219,13 @@ if (rates) {
       const fades = fields.map(el => {
         const opacity = getComputedStyle(el).opacity;
         el.getAnimations().forEach(a => a.cancel());
-        return el.animate([{opacity},{opacity:0}],{duration:270,easing:'ease-in-out',fill:'forwards'});
+        return el.animate([{opacity},{opacity:0}],{duration:210,easing:'ease-in-out',fill:'forwards'});
       });
       Promise.all(fades.map(a => a.finished)).then(() => {
         if (id !== change) return;
         fades.forEach(a => a.cancel());
         render();
-        fields.forEach(el => el.animate([{opacity:0},{opacity:1}],{duration:410,easing:'ease-in-out'}));
+        fields.forEach(el => el.animate([{opacity:0},{opacity:1}],{duration:320,easing:'ease-in-out'}));
       }, () => {});
     };
     periods.append(btn);
@@ -580,6 +580,60 @@ if (term) {
     }
     ctx.globalAlpha=1;
   }
+  // Прибой у двух выступов скалы. Удар возможен только на подъёме воды.
+  const rocks=[-1,1].map(side=>({side,drops:[]}));
+  function shoreBreak(ctx,b,t,dt){
+    for(const rock of rocks){
+      const {x,side,drops}=rock;
+      const y=elevation(b,x);
+      if(!dt){
+        rock.age=2;
+        drops.length=0;
+      } else {
+        rock.age+=dt;
+        const rise=(rock.prev-y)/dt;
+        if(rock.age>1.8 && rock.prev>=.455 && y<.455 && rise>.1){
+          rock.age=0;
+          rock.force=Math.min(1,.55+rise*.85);
+          for(let n=0;n<6;n++){
+            drops.push({x,y,vx:side*(Math.random()*.92-.25),
+              vy:-(.68+Math.random()*.66)*rock.force,r:.009+Math.random()*.009});
+          }
+        }
+      }
+      rock.prev=y;
+      const age=rock.age;
+      if(age>=1.15)continue;
+      const strength=rock.force*Math.min(1,age*10)*(1-age/1.15);
+      ctx.fillStyle='#fff4d5';
+      ctx.globalAlpha=.84*strength;
+      // Тонкий слой пены стекает обратно и растягивается вдоль гребня.
+      ctx.beginPath();
+      const reach=.14+age*.38;
+      for(let j=0;j<=24;j++){
+        const u=j/24, px=x+side*(u-.32)*reach;
+        const curl=Math.sin(Math.PI*u)*(.042+.018*Math.sin(22*u-9*t)+.12*Math.exp(-age*7));
+        ctx.lineTo(px,elevation(b,px)-curl*strength);
+      }
+      for(let j=24;j>=0;j--){
+        const px=x+side*(j/24-.32)*reach;
+        ctx.lineTo(px,elevation(b,px)+.024);
+      }
+      ctx.fill();
+      for(let j=drops.length-1;j>=0;j--){
+        const d=drops[j];
+        d.x+=d.vx*dt;
+        d.y+=d.vy*dt+1.95*dt*dt;
+        d.vy+=3.9*dt;
+        if(d.y>=elevation(b,d.x)){drops.splice(j,1);continue;}
+        ctx.globalAlpha=.92*Math.max(0,1-age*1.35);
+        ctx.beginPath();
+        ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
+  }
   function draw(now){
     const t=quiet.matches?0:now/1000;
     const dt=!quiet.matches && last && now>last ? Math.min(.09,(now-last)/1000) : 0;
@@ -592,6 +646,7 @@ if (term) {
       if(i===2)sail(b,dt);
       water(ctx,b,t);
       if(i===1)spray(ctx,b,dt);
+      if(i===2)shoreBreak(ctx,b,t,dt);
     });
     layers[0].classList.add('ready');
   }
@@ -604,6 +659,7 @@ if (term) {
     });
     harbourScale = port.clientHeight;
     anchor = tower.offsetLeft - tower.offsetWidth*.315;
+    for(const rock of rocks)rock.x=(tower.offsetLeft+rock.side*tower.offsetWidth*.207)/harbourScale;
     halfHull = tower.offsetWidth*.047/harbourScale;
     width = Math.round(port.clientWidth*ratio);
     height = Math.round(port.clientHeight*ratio);
