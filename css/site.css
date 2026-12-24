@@ -465,8 +465,8 @@ body:has(.top.scrolled) .dock{display:none}
 .rates h2{display:flex;align-items:center;gap:24px}
 .sky{width:1.55em;color:var(--honey)}
 .sun,.moon,.weekend{transition:transform .65s ease,opacity .45s}
-.moon,.weekend,.rates:is([data-time="1"],[data-time="2"]) .sun{transform:translateY(60px);opacity:0}
-.rates[data-time="2"] .weekend,.rates[data-time="1"] .moon{transform:none;opacity:1}
+.moon,.weekend,.rates:is([data-time="1"],[data-time="2"],[data-time="3"]) .sun{transform:translateY(60px);opacity:0}
+.rates:is([data-time="2"],[data-time="3"]) .weekend,.rates[data-time="1"] .moon{transform:none;opacity:1}
 
 @media(max-width:365px){.room-title a{font-size:12px}.room-title a svg{display:none}.room-title h2{font-size:24px}}
 @media(max-width:760px){.rates h2{justify-content:space-between}.sky{width:1.85em}}
@@ -515,9 +515,10 @@ dialog[open]::backdrop{animation:veil .4s}
 .showroom{border-radius:8px;overflow:hidden}
 .showroom:focus-within{outline:2px solid #ac723b;outline-offset:3px}
 .periods{position:relative;isolation:isolate}
-.periods:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 14px)/3);border-radius:30px;background:linear-gradient(110deg,#fbdca0,#e5af67);transition:transform .54s var(--ease);z-index:-1}
+.periods:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 17px)/4);border-radius:30px;background:linear-gradient(110deg,#fbdca0,#e5af67);transition:transform .54s var(--ease);z-index:-1}
 [data-time="1"] .periods:before{transform:translateX(calc(100% + 3px))}
 [data-time="2"] .periods:before{transform:translateX(calc(200% + 6px))}
+[data-time="3"] .periods:before{transform:translateX(calc(300% + 9px))}
 .periods button{min-width:0;transition:color .25s}
 .periods [aria-pressed=true]{background:none}
 @media(hover:hover) and (pointer:fine){
