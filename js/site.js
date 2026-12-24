@@ -202,7 +202,7 @@ if (rates) {
   });
   let change = 0;
   const fields = [caption,...values];
-  ['Днём','Вечером','Выходные','Праздники'].forEach((label,i) => {
+  ['Днём','Вечером','Выходные и праздники'].forEach((label,i) => {
     const btn = document.createElement('button');
     btn.textContent = label;
     btn.onclick = () => {
